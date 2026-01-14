@@ -17,7 +17,7 @@ export const REG0013733: Rule = async (data) => {
 
     data['*CON-A'] = 'P055';
     if (['193859','194274','196172'].includes(data['§TESS_HID'])) data['*CON-A'] = 'P053'; 
-    if (['193863','196161','196176'].includes(data['§TESS_HID'])) data['*CON-A'] = 'P065';
+    if (['193863','196161','196176', '196995' ].includes(data['§TESS_HID'])) data['*CON-A'] = 'P065';
     if (['193862','196162','196175'].includes(data['§TESS_HID'])) data['*CON-A'] = 'P072';
     
     if (['193861'].includes(data['§TESS_HID'])) data['*CON-A'] = 'P079';

@@ -13,8 +13,10 @@ export const REG0013741: Rule = async (data) => {
     data = await functions.asyncInitDataObj(data, filterVariables, '');
 
     await SETCOLPLAFRA(data, false);
+    
+    data['*CF'] = 0;
 
-    data['*CF'] = 2 * data['§IN_CHI_NR'];
+    if(data['§MATER_TESSUTO'] === '0017') data['*CF'] = 2 * data['§IN_CHI_NR'];
 
     return await functions.asyncFinalDataObj(data);
 };

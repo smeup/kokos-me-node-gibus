@@ -7,7 +7,8 @@
     "clean": "rimraf lib",
     "build": "npm run clean && tsc",
     "start": "NODE_ENV=PRODUCTION node ./lib/index.js",
-    "dev": "nodemon --watch src --ext ts --exec ts-node ./src/index.ts",
+    "devOld": "nodemon --watch src --ext ts --exec ts-node ./src/index.ts",
+    "dev": "nodemon --watch src --ext ts --exec \"node --max-old-space-size=8192 -r ts-node/register ./src/index.ts\"",
     "test": "jest",
     "convert-examples": "npx ts-node ./src/converter/convert-examples.ts",
     "convert-production": "npx ts-node ./src/converter/convert-production.ts"
@@ -15,7 +16,7 @@
   "author": "Sme.UP",
   "license": "ISC",
   "dependencies": {
-    "@sme.up/kokos-sdk-node": "3.0.0",
+    "@sme.up/kokos-sdk-node": "3.0.1",
     "@langchain/core": "0.3.3",
     "@langchain/openai": "0.3.2",
     "node-jt400": "^4.5.0"

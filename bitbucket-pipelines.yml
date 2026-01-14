@@ -43,6 +43,9 @@ pipelines:
             - ECR_URI=$(echo "$ECR_LOGIN" | awk '{print $7}' )
             - eval $ECR_LOGIN
             - IMAGE_TAG="1.2.0"
+            - SHORT_COMMIT=$(echo $BITBUCKET_COMMIT | cut -c1-7)
+            - IMAGE_TAG=$BITBUCKET_TAG
+            - IMAGE_TAG=$SHORT_COMMIT
             - docker build -t  $ECR_URI/$ECR_REPOSITORY:$IMAGE_TAG .
             - docker push $ECR_URI/$ECR_REPOSITORY:$IMAGE_TAG
     ecr-staging-*:

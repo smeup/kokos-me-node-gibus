@@ -13,6 +13,11 @@ export const SETNTPOS01: Rule = async (data) => {
 
     if (originalVal) data['*NTC'] = originalVal.substring(15, 30);
 
+    if(data.IDX_ACC){
+        let stringToAdd = " (" +  data.IDX_ACC + ")";
+        data['*NTC'] += stringToAdd; 
+    } 
+
 
     return await functions.asyncFinalDataObj(data);
 };

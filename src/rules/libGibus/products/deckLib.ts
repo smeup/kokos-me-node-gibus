@@ -41,7 +41,7 @@ function calcGlassType(smeupChoice: string) {
     let retType = "";
 
     if (smeupChoice == 'NO') retType = 'No'
-    else if (["2", "3", "4", "5"].includes(smeupChoice)) retType = `Yes-{smeupChoice} threads`;
+    else if (["2", "3", "4", "5"].includes(smeupChoice)) retType = `Yes-${smeupChoice} threads`;
 
     return retType;
 }
@@ -116,6 +116,8 @@ async function calcParObjPedana(data: any, addParms: any) {
     let CHIUSURA_Y4 = calcGlassType(data.VET_Y4_T01);
     let CHIUSURA_Y5 = calcGlassType(data.VET_Y5_T01);
     let CHIUSURA_Y6 = calcGlassType(data.VET_Y6_T01);
+    let CHIUSURA_YP1 = 'No', CHIUSURA_YP2 = 'No', CHIUSURA_YA2 = 'No', CHIUSURA_YA1 = 'No', CHIUSURA_XP1 = 'No', CHIUSURA_XP2 = 'No',
+    CHIUSURA_XA2 = 'No', CHIUSURA_XA1 = 'No'; 
     let CHIUS_SUCCESSIVA_B = false;
     let CHIUS_SUCCESSIVA_C = false;
     let CHIUS_SUCCESSIVA_D = false;
@@ -214,11 +216,14 @@ async function calcParObjPedana(data: any, addParms: any) {
     let MARTINETTI_PREMIUM = 'O-No';
 
     let TABELLA_COSTI = '';
+    TABELLA_COSTI = 'No'; //per far spuntare i martinetti
     if (addParms.grafica) TABELLA_COSTI = 'No';
     let TIPO_RGB = '1-Standard';
     //'2-Master'
     //'3-Slave'
     //'4-None'
+
+    let MODULE_REF = data.IDX_ACC;
 
     let retObj = calcPedanaInput(ORDINE, LINGUA, MODELLO_TENDA, DIM_X, DIM_Y,
         TYPE_ANG_A, TYPE_ANG_B, TYPE_ANG_C, TYPE_ANG_D,
@@ -231,6 +236,7 @@ async function calcParObjPedana(data: any, addParms: any) {
         DISTANZA_LGAD1, DISTANZA_LGAB1, DISTANZA_LGBC1, DISTANZA_LGCD1, DISTANZA_LGAD2, DISTANZA_LGAB2, DISTANZA_LGBC2, DISTANZA_LGCD2,
         DELTA_SP_VAR,
         CHIUSURA_X1, CHIUSURA_X2, CHIUSURA_Y1, CHIUSURA_Y2, CHIUSURA_X3, CHIUSURA_X4, CHIUSURA_Y3, CHIUSURA_Y4, CHIUSURA_X5, CHIUSURA_X6, CHIUSURA_Y5, CHIUSURA_Y6,
+        CHIUSURA_YP1, CHIUSURA_YP2, CHIUSURA_YA2, CHIUSURA_YA1, CHIUSURA_XP1, CHIUSURA_XP2, CHIUSURA_XA2, CHIUSURA_XA1, 
         CHIUS_SUCCESSIVA_B, CHIUS_SUCCESSIVA_C, CHIUS_SUCCESSIVA_D, //todo metterle a false
         OFFSET_A, OFFSET_B, OFFSET_C, OFFSET_D,
         TIPO_PAVIMENTAZIONE,
@@ -240,7 +246,8 @@ async function calcParObjPedana(data: any, addParms: any) {
         STRIP_LED_AB, STRIP_LED_BC, STRIP_LED_CD, STRIP_LED_AD, POWER_A, POWER_B, POWER_C, POWER_D, MOTORIZZAZIONE,
         DISLIVELLO_A, DISLIVELLO_B, DISLIVELLO_C, DISLIVELLO_D, MARTINETTI_PREMIUM,
         TABELLA_COSTI,
-        TIPO_RGB
+        TIPO_RGB,
+        MODULE_REF
         //DA GESTIRE TIPO_RGB
 
     );

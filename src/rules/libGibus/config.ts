@@ -96,7 +96,6 @@ const resto = {
         , "*TCN"
         , "*DES"
         , "CMM"
-        , "*TCL"
         , "*D_L"
         , "*D_P"
         , "*D_H"

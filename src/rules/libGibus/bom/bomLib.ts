@@ -3,7 +3,7 @@ import { connection01 } from "../connections";
 import { RuleVariableMap } from "../../../types/general";
 import { cleanData } from "../functions/forSmeup";
 import { Connection } from "node-jt400";
-import { readFileSync } from "fs";
+import { getInfoCol } from "../../getInfoCol";
 
 type gtechBomObjType = { bomList: bomItemType[]; errorList: any[] };
 type gtechStatusType = {
@@ -35,11 +35,11 @@ function initGtechStatus() {
   return gtechStatus;
 }
 
-async function rawBomToBomObj(rawBom: any) {
+async function rawBomToBomObj(rawBomList: any) {
   let bomObj: gtechBomObjType;
   let transcodeList: transcodeItemType[] = await loadTranscodeList();
 
-  bomObj = createBomObj(rawBom, transcodeList);
+  bomObj = createBomObj(rawBomList, transcodeList);
 
   return bomObj;
 }
@@ -147,7 +147,7 @@ function chkBomProps(bomItemValue: string, linkData: any, propsList: string[]) {
 
 //il validateLink sarà incaricato del calcolo configurazione del legame
 //modificherà d§dise partendo da d§dise
-function validateLink(
+async function validateLink(
   linkData: any,
   bom: bomItemType[],
   notValidGtechBom: boolean
@@ -185,19 +185,18 @@ function validateLink(
 
   if (bomItem) {
     linkData["D§COEF"] = bomItem.pezzi;
-    setVarForDise(linkData, bomItem); //va a popolare CON-A CON-B CON-C
+    await setVarForDise(linkData, bomItem); //va a popolare CON-A CON-B CON-C
   } else {
     linkData["XFVALI"] = "";
   }
 }
 
 async function loadTranscodeList() {
-  let fileNamesList = ["T01.json"];
+  let fileNamesList = ["T01"]; //è un file .json che sarà convertito in export.... dal typescript(spero)
   let transcodeList: any[] = [];
 
   for (const fileName of fileNamesList) {
-    const data = readFileSync(`./${fileName}`, "utf-8");
-    const theJson = JSON.parse(data);
+    const theJson = (await import(`./${fileName}`)).default();
 
     let defProps = theJson.defProps;
     let codList = theJson.codList;
@@ -213,7 +212,7 @@ async function loadTranscodeList() {
   return transcodeList;
 }
 
-function calc003config(colPolicy: string, linkData: any) {
+async function calc003config(colPolicy: string, linkData: any) {
   //SAREBBE DA CARATTERIZZARE CHE IL 003 VALORIZZA CON-A
 
   //I CODICI COLORE PURTROPPO VANON PORTATI TUTTI IN UPPERCASE PERCHE' IL MAGNIFICO
@@ -241,7 +240,10 @@ function calc003config(colPolicy: string, linkData: any) {
   };
 
   vrObj.VRSTR = linkData["§VERN_1_COM"];
-  vrObj.VRABBSTR = linkData["§VR_ABB"];
+  if (linkData["§VR_ABB"])
+    vrObj.VRABBSTR = linkData["§VR_ABB"];
+  else vrObj.VRABBSTR = (await getInfoCol(vrObj.VRSTR)).vrAbb;
+
   vrObj.VRPLASTR = linkData["§VERN_PLAST"];
   vrObj.VRLAMIERASTR = linkData["§VR_LAM_ABB"];
 
@@ -403,53 +405,55 @@ function calc003config(colPolicy: string, linkData: any) {
   linkData["*CON-A"] = valueToSet;
 }
 
-function calc004config(colPolicy: string, linkData: any, lunghezza: number) {
-  calc003config(colPolicy, linkData);
+async function calc004config(colPolicy: string, linkData: any, lunghezza: number) {
+  await calc003config(colPolicy, linkData);
 
   let valueToSet = lunghezza;
 
   linkData["*CON-B"] = valueToSet;
 }
 
-function calc005config(colPolicy: string, linkData: any, lunghezza: number) {
-  calc004config(colPolicy, linkData, lunghezza);
+async function calc005config(colPolicy: string, linkData: any, lunghezza: number) {
+  await calc004config(colPolicy, linkData, lunghezza);
   //la configurazione si popola di default con _CF
 }
 
-function calc006config(colPolicy: string, linkData: any, lunghezza: number) {
-  calc005config(colPolicy, linkData, lunghezza);
+async function calc006config(colPolicy: string, linkData: any, lunghezza: number) {
+  await calc005config(colPolicy, linkData, lunghezza);
 
   if (linkData["*POS"]) linkData["*CON-C"] = linkData["*POS"];
   else if (linkData["D§PAS2"]) linkData["*CON-C"] = linkData["D§PAS2"];
 }
 
-type rawItemType = {
+interface rawItemType extends Record<string, any> {
   index: number;
   name: string;
   smeup: string;
   counter: number;
   ref: string;
+  lav: string;
+  proc: string;
   codifica: string;
   lunghezza: number;
 };
 
-function setVarForDise(linkData: any, bomItem: any) {
+async function setVarForDise(linkData: any, bomItem: any) {
   let cfgType = linkData["*CSVA"];
   let colPolicy = linkData["D§DISE"];
   if (cfgType) {
     switch (cfgType) {
       case "003":
-        calc003config(colPolicy, linkData);
+        await calc003config(colPolicy, linkData);
         break;
       case "004":
-        calc004config(colPolicy, linkData, bomItem.lunghezza);
+        await calc004config(colPolicy, linkData, bomItem.lunghezza);
         break;
       case "005":
-        calc005config(colPolicy, linkData, bomItem.lunghezza);
+        await calc005config(colPolicy, linkData, bomItem.lunghezza);
         break;
       case "006":
       case "008":
-        calc006config(colPolicy, linkData, bomItem.lunghezza);
+        await calc006config(colPolicy, linkData, bomItem.lunghezza);
         break;
       default:
         //todo decidere come trattare gli errori
@@ -464,6 +468,8 @@ type transcodeItemType = {
   blackListed: boolean;
   transCod: string;
   forceSumQty: boolean;
+  lav: string[];
+  pos: string[];
 };
 
 function createBomObj(
@@ -475,9 +481,37 @@ function createBomObj(
 
   for (const rawItem of rawBomList) {
     if (rawItem.counter) {
-      let transcodeItem = transcodeList.find(
-        (item: transcodeItemType) => rawItem.smeup === item.cod
-      ) as transcodeItemType;
+      let transcodeItem: transcodeItemType;
+      let reducedTranscodeList = transcodeList.filter(elem => { return Array.isArray(elem.pos) });
+
+      //prima il transcode item va cercato nella lista di trascondifica con il pos
+      transcodeItem = reducedTranscodeList.find(
+        (item: transcodeItemType) => {
+          let found = false;
+          if (item.lav) {
+            if (item.lav.includes(rawItem.lav))
+              found = (rawItem.smeup === item.cod && item.pos.includes(rawItem.ref));
+          }
+          else
+            found = (rawItem.smeup === item.cod && item.pos.includes(rawItem.ref));
+          return found;
+        }
+      ) as transcodeItemType; //che porcheria.. per fare finta che non sia mai undefined
+
+      if (!transcodeItem) {
+        transcodeItem = transcodeList.find(
+          (item: transcodeItemType) => {
+            let found = false;
+            if (item.lav) {
+              if (item.lav.includes(rawItem.lav))
+                found = (rawItem.smeup === item.cod);
+            }
+            else
+              found = (rawItem.smeup === item.cod);
+            return found;
+          }
+        ) as transcodeItemType; //sempre che porcheria..
+      }
       if (transcodeItem) if (transcodeItem.blackListed) continue;
       let bomItem = calcBomItem(rawItem, transcodeItem);
 
@@ -496,14 +530,16 @@ function createBomObj(
   return retBomObj;
 }
 
-type bomItemType = {
+interface bomItemType extends Record<string, any> {
   cod: string;
   ref: string;
+  lav: string;
   codifica: string;
   pezzi: number;
   lunghezza: number;
   forceSumQty: boolean;
-};
+}
+
 
 function calcBomItem(rawItem: rawItemType, transcodeItem: transcodeItemType) {
   let bomItem = {} as bomItemType;
@@ -512,10 +548,16 @@ function calcBomItem(rawItem: rawItemType, transcodeItem: transcodeItemType) {
   if (rawItem.codifica) bomItem.codifica = rawItem.codifica;
   if (rawItem.lunghezza) bomItem.lunghezza = rawItem.lunghezza;
   if (rawItem.counter) bomItem.pezzi = rawItem.counter;
+  if (rawItem.lav) bomItem.lav = rawItem.lav;//Lion way
+  if (rawItem.proc) bomItem.lav = rawItem.proc;//Vanni way
   if (transcodeItem) {
     if (transcodeItem.transCod) bomItem.cod = transcodeItem.transCod;
     if (transcodeItem.forceSumQty)
       bomItem.forceSumQty = transcodeItem.forceSumQty;
+  }
+  let rawKeys = Object.keys(rawItem);
+  for (const attr of rawKeys) {
+    if (attr.substring(0, 1) === '_') bomItem[attr] = rawItem[attr];
   }
 
   return bomItem;
@@ -621,14 +663,18 @@ async function chkSmeupBom(
   let bomChildrenList = await getBomChildrenList(connection, codBom, 5);
 
   let gtechBomList = gtechBomObj.bomList;
+
   for (const element of gtechBomList) {
     let found = true;
     let firstChildrenList = bomChildrenList.filter(
       (elem) => elem.codArt === element.cod
     );
-    if (!firstChildrenList) {
+    if (element.cod === '020182') {
+      //console.dir({'020182' : firstChildrenList});
+    }
+    if (firstChildrenList.length === 0) {
       found = false;
-    } else if (element.ref) {
+    } else if (element.ref) {//ho trovato almeno un elemento, vedo se il suo ref eventuale è gestito
       //do per scontato che... adesso usiamo il ref
       let refFound = false;
       if (firstChildrenList.find((elem) => elem.parentPos === element.ref))
@@ -672,6 +718,7 @@ async function manageGtechBom(
       calcParObj,
       bomClass
     );
+
     let jsonMetadata: any = { errorList: [] };
     if (gtechBomObj.errorList.length > 0) {
       jsonMetadata.errorList = gtechBomObj.errorList;
@@ -712,9 +759,9 @@ async function manageGtechBom(
   if (gtechStatus.validVersion && gtechStatus.validData) {
     let gtechRecord = gtechStatus.record;
     gtechBomObj = JSON.parse(gtechRecord["JSONDOC"]);
-    validateLink(linkData, gtechBomObj.bomList, false);
+    await validateLink(linkData, gtechBomObj.bomList, false);
   } else {
-    validateLink(linkData, gtechBomObj.bomList, true); //not valid gtechbom
+    await validateLink(linkData, gtechBomObj.bomList, true); //not valid gtechbom
   }
 }
 
@@ -784,13 +831,49 @@ async function createGtechBom(
   let addParms = {};
   let parObj = await calcParObj(linkData, addParms); //il secondo parametro serve per modificare il comportamento delle classi di gtech
 
-  // console.dir(parObj, { depth: null });
+  //console.dir({parObj : parObj}, { depth: null });
 
   let instanceClass = new bomClass(parObj);
 
-  let rawBom = instanceClass.BOM;
+  let bomList = instanceClass.BOM;
 
-  let gtechBomObj = await rawBomToBomObj(rawBom);
+  let rawBomList = parseBomList(bomList);
+
+  //console.dir({ rawBomList: rawBomList }, { depth: null });
+
+  let gtechBomObj = await rawBomToBomObj(rawBomList);
 
   return gtechBomObj;
+}
+
+function parseBomList(bomList: any) {
+  let retBomList = bomList;
+
+  for (const item of retBomList) {
+    let extra = item.extra;
+    if (extra) {
+
+      let extraKeys = Object.keys(extra);
+      for (const key of extraKeys) {
+        if (["string", "number"].includes(typeof extra[key])) {
+          //controlliamo se la chiave già esiste?
+          item[key] = extra[key];
+        }
+      }
+      let inherit = extra.inherit;
+      if (inherit) {
+        let inheritKeys = Object.keys(inherit);
+        for (const key of inheritKeys) {
+          if (["string", "number"].includes(typeof inherit[key])) {
+            //controlliamo se la chiave già esiste?
+            item[key] = inherit[key];
+          }
+        }
+      }
+    }
+
+  }
+
+  return retBomList;
+
 }

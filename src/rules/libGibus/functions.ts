@@ -132,11 +132,11 @@ async function asyncInitDataObj(data: any, filterVariables: any, functionName: s
                 let altElemKey: string = csvObj.altElemKey;
                 let connection = connection01();
                 data[altElemKey] = await getOriginalVal(connection, data[altElemKey]);
+
             } else {
                 partList = csvObj.partList;
             }
         }
-
         partList.sort((a: any, b: any) => { a.idx - b.idx });
         setInternalConfigVal(data, partList);
     }
@@ -253,11 +253,11 @@ async function asyncFinalDataObj(data: any) {
                         let partObj = getDistPartObj(data, csvObj);
                         altPartObj = partObj.altPartObj;
                         partList = partObj.partList;
-                    } else{
+                    } else {
                         partList = csvObj.partList;
                     }
-                
-                    
+
+
                     await setExtConfigVal(data, partList, altPartObj)
                 }
             } else {
@@ -402,14 +402,25 @@ async function setDataValue(connection: any, partList: any, data: any) {
                     }
                 }
                 if (extElem.type === 'string') {
-                    if (!theVal) theVal = 0;//todo anche questo è un errore
+                    if (!theVal) theVal = '';//todo anche questo è un errore
                     if (extElem.format === 'zeroPadded') {
                         if (!(typeof theVal === 'number')) theVal = parseFloat(theVal);
                         if (extElem.dec) theVal = Math.round(theVal * 10 * extElem.dec);
                         theVal = theVal.toString();
                         theVal = theVal.padStart(extElem.length, '0');
                     }
+                    if (extElem.length) {
+                        //vado a fillare la stringa di spazi?? no perchè sembra che smeup li trimmi.... 
+                        //e questo blocca kokos (per un motivo che mi sfugge)
+                        // quindi teniamo la posizione, nel caso l'elemento sia di lunghezza fissa(default)
+                        if (!extElem.variableLength) {
+                            if (theVal.length < extElem.length) {
+                                //theVal = theVal.padStart(extElem.length, ' ');
+                                theVal = theVal.padStart(extElem.length, '§');
+                            }
+                        }
 
+                    }
                     theVal = theVal.toString();
                 }
 
@@ -491,12 +502,12 @@ async function insertTranscodeRecord(connection: any, alternativeVal: string, or
     try {
         insertResult = await connection.query(insertString, [alternativeVal, originalVal]);
 
-    } catch (e : any){
-        console.dir({cosa : 'insert fallita, insertTranscodeRecord', errore : e.message});
+    } catch (e: any) {
+        console.dir({ cosa: 'insert fallita, insertTranscodeRecord', errore: e.message });
 
-    } finally{
+    } finally {
         //questo sistema funzionerebbe con la classe, ma nella libreria non è presente
-      //  connection.release();
+        //  connection.release();
     }
 
 }

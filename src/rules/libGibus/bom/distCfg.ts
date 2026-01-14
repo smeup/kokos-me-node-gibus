@@ -160,7 +160,8 @@ export const distCfg =
                             "extElem": {
                                 "key": "XTEMP",
                                 "type": "string",
-                                "length": 15
+                                "length": 15,
+                                "variableLength" : true
                             },
                             "intElem": {
                                 "key": "*CON-C",
@@ -255,7 +256,8 @@ export const distCfg =
                             "extElem": {
                                 "key": "XTEMP",
                                 "type": "string",
-                                "length": 15
+                                "length": 15,
+                                "variableLength" : true
                             },
                             "intElem": {
                                 "key": "*CON-C",

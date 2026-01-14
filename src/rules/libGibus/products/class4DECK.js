@@ -1,16 +1,26 @@
-    export { setNEWobject as calcPedanaInput };
-    export { PEDANA as pedanaClass };
- /*
+export { setNEWobject as calcPedanaInput };
+export { PEDANA as pedanaClass };
+export const version =  'v.0.9/25XII5';
+
+/*
 LOG modifiche:
-
 v.0.25XXxx: prima release ufficiale
+v.0.1/25X27: elettronica in bom 
+v.0.2/25XI04: cavo 4 teste
+v.0.4/25XI10: martinetti+ taglio profilo cover
 
+v.0.6/25XI24: risolto baco su lista elettronica
+
+v.0.7/25XII4: errore sul secondo alimentatatore 
+v.0.8/25XII4: calcolaPercorsoCavo 
+v.0.9/25XII5: raggruppamenti codici per Danzik 
 */
 
 
 class PEDANA {
   constructor(inOBJ) {
-      this.release                            = 'v.0.25XXxx';
+      this.release                            = 'v.0.9/25XII5';
+      
 
       this.profili                            = [];
       this.altro                              = [];
@@ -39,7 +49,8 @@ class PEDANA {
      
       this.cost                               = this.cloneMyObj(this.defCost());
       
-      this.smOBJ                              = this.cloneMyObj(inOBJ);                    
+      this.smOBJ                              = this.cloneMyObj(inOBJ);  
+      //this.correggiDislivelli();                  
       this.PEDANA_COMPONENTS_FLAG             = this.CaricaCOMPONENTFLAGS_PEDANA();
 
       this.offset                             = this.sistemaOffset(); 
@@ -65,7 +76,7 @@ class PEDANA {
 
 
       // variabili per grafica
-      this.grafica                    = this.init_grafica();
+      this.grafica                            = this.init_grafica();
 
 
 
@@ -225,6 +236,7 @@ class PEDANA {
           [900, 46, 46, 46, 47, 47, 48, 48, 48, 48, 49, 49, 49, 49, 49, 50, 50, 50, 50, 50, 50, 50, 51, 51, 51, 51, 51, 51, 51, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52, 52]
       ];
 
+      this.elaboraListaGlass();
       this.ALTEZZA_RIQUADRI               = 0;
       this.FIRST_X_POSITION_ON_GRID       = 0;
       this.FIRST_Y_POSITION_ON_GRID       = 0;
@@ -252,12 +264,21 @@ class PEDANA {
 
       this.sistemaProfiliInBOM();
       this.calcolaAltezzeMartinetti();
-      //this.CaricaCOMPONENTFLAGS_PEDANA_fromBOM();
+
 
      // this.calcolaAltezzeMartinetti();
       this.ottimizzaSTRIP();
-     // this.preparaListaSVG();  --->>> disabilitato per accellerare le generazione delle tabelle costi
+      
+      
+      //this.preparaListaSVG();  //--->>> disabilitato per accellerare le generazione delle tabelle costi
+      
+      
+      
       this.CaricaCOMPONENTFLAGS_PEDANA_fromBOM();
+      //this.caricaCompElettronicaSuBOM();
+      this.caricaElettronicaSuBOM();
+
+
       this.ElaboraBOMperSMEUP();
   }
 
@@ -280,6 +301,35 @@ class PEDANA {
                 };
   }
 
+/*
+correggiDislivelli()
+{
+  // Define the required minimum level using a descriptive constant.
+  const MIN_REQUIRED_LEVEL = 0.3;
+
+  // Use destructuring to create a direct reference to the nested object, 
+  // making subsequent property access cleaner and shorter.
+  const dislivelli = this.smOBJ.optionals.pedana.dislivelli;
+
+  // 1. Find the current maximum level in a single, efficient step.
+  // The spread operator (...) unpacks the values into Math.max().
+  const maxCurrentLevel = Math.max(
+      dislivelli.zA1,
+      dislivelli.zA2,
+      dislivelli.zP1,
+      dislivelli.zP2
+  );
+
+  // 2. Apply the correction if the maximum level is less than the required minimum.
+  if (maxCurrentLevel < MIN_REQUIRED_LEVEL) {
+      // Add the required minimum level to all four points.
+      dislivelli.zA1 += MIN_REQUIRED_LEVEL;
+      dislivelli.zA2 += MIN_REQUIRED_LEVEL;
+      dislivelli.zP1 += MIN_REQUIRED_LEVEL;
+      dislivelli.zP2 += MIN_REQUIRED_LEVEL;
+  }
+} 
+*/  
 
 
 ricodificaNodo(nodo_etk) {
@@ -421,7 +471,7 @@ if(type!==1 && type.split('-')[0]=='1')
 
 //console.log(this.cloneMyObj(this.PEDANA_COMPONENTS_FLAG));
 
-// cerco se l'elemento è già in lista - devono corrispondere nome, etichetta e lunghezza
+// cerco se l'elemento Ã¨ giÃ  in lista - devono corrispondere nome, etichetta e lunghezza
 let filterLISTA = (cambia_gruppo==false)?
                    this.PEDANA_COMPONENTS_FLAG.filter((el)=>{return el.name==name && el.etk==etk_in && el.lunghezza==lunghezza;}):
                    this.PEDANA_COMPONENTS_FLAG.filter((el)=>{return el.name==name && el.etk==etk_in && el.lunghezza==lunghezza && el.gruppo==nuovo_gruppo;});
@@ -1034,16 +1084,37 @@ this.lista_vetrate = this.cloneMyObj(lista_vetrate);
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-caricaVetrate()
+caricaVetrate_old()
 {
 this.lista_glass = [];
 
+let counter_etk   = 0;
+let etk_post_ini  = '';
+let etk_post_fine = '';
+
+
+
+
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////
 // lato AB
-let filteredSide = this.lista_POST.filter((el)=> {return el.etk.split('_')[0]=='AB'&&el.enabled}).sort(this.comparePosY);
-if(filteredSide.length>0)
+/////////////////////////////////////////
+
+
+ etk_post_ini = 'P1';
+
+if(!this.checkType('A',1)&&!this.checkType('D',1))
 {
-  let counter_etk = 0;
-  let etk_post_ini = 'A';
+  if(this.smOBJ.optionals.pedana.a>0) etk_post_ini = 'P1a';
+}
+
+/* manca condizione di sbalzo S*! */
+
+let filteredSide = this.lista_POST.filter((el)=> {return el.etk.split('_')[0]=='AB'&&el.enabled}).sort(this.comparePosY);
+if(filteredSide.length>0) // gambe intermedie?
+{
   for(let i=0;i<filteredSide.length;i++)
   {
     let etk = '';
@@ -1057,141 +1128,69 @@ if(filteredSide.length>0)
       etk = 'AY';
     }
 
-    this.creaGLASS('AB', etk_post_ini, etk);
-    etk_post_ini = filteredSide[i].etk;
+    
 
-    if(i==parseInt(filteredSide.length-1))
+    if(i==parseInt(filteredSide.length-1)) // ultima gamba intermedia
     {
       etk = (filteredSide[i].etk.split('_')[1]!=='S2')?'Y'+parseInt(2*counter_etk+1):'BY';
-      this.creaGLASS('AB', etk_post_ini, etk);
-    }
-  }
-}
-else
-{ // nessuna gamba intermedia
-  this.creaGLASS('AB', 'A', 'Y1');
-}
 
+      if(!this.checkType('B',1)&&!this.checkType('C',1))
+      {
+        if(this.smOBJ.optionals.pedana.c>0) etk_post_fine = 'A1c';
+        else etk_post_fine = 'A1';
+      }
 
-
-////////////////////////////////////////////////////////////////////////////////
-// vetrate su lato AB, per addossamento su AD
-if(
-   !this.checkType('A',1)&&!this.checkType('D',1)&&this.checkIFglass('YP1')
-  )
-   {
-     this.creaGLASS('AB', 'Ay0', 'YP1');
-   }
-
-// vetrate su lato CD, per addossamento su AD
- if(
-    !this.checkType('A',1)&&!this.checkType('D',1)&&this.checkIFglass('YP2')
-   )
-    {
-      this.creaGLASS('CD', 'Dy0', 'YP2');
-    }
-
-
-
-
-// vetrate su lato AD, per addossamento su CD
-if(
-   !this.checkType('C',1)&&!this.checkType('D',1)&&this.checkIFglass('XP2')
-  )
-   {
-     this.creaGLASS('AD', 'Dx0', 'XP2');
-   }
-
-// vetrate su lato AB, per addossamento su CD
- if(
-     !this.checkType('C',1)&&!this.checkType('D',1)&&this.checkIFglass('XA2')
-   )
-    {
-      this.creaGLASS('BC', 'Cx0', 'XA2');
-    }
-
-
-
-// vetrate su lato CD, per addossamento su BC
-if(
-   !this.checkType('B',1)&&!this.checkType('C',1)&&this.checkIFglass('YA2')
-  )
-   {
-     this.creaGLASS('CD', 'Cy0', 'YA2');
-   }
-
-// vetrate su lato AB, per addossamento su BC
- if(
-    !this.checkType('B',1)&&!this.checkType('C',1)&&this.checkIFglass('YA1')
-   )
-    {
-      this.creaGLASS('AB', 'By0', 'YA1');
-    }
-
-
-
-// vetrate su lato AD, per addossamento su AB
-if(
-   !this.checkType('A',1)&&!this.checkType('B',1)&&this.checkIFglass('XP!')
-  )
-   {
-     this.creaGLASS('AD', 'Ax0', 'XP1');
-   }
-
-// vetrate su lato BC, per addossamento su AB
- if(
-    !this.checkType('A',1)&&!this.checkType('B',1)&&this.checkIFglass('XA1')
-   )
-    {
-      this.creaGLASS('BC', 'Bx0', 'XA1');
-    }
-////////////////////////////////////////////////////////////////////////////////
-////////////////////////////////////////////////////////////////////////////////
-
-
-
-// lato BC
-filteredSide = this.lista_POST.filter((el)=> {return el.etk.split('_')[0]=='BC'&&el.enabled}).sort(this.comparePosX);
-if(filteredSide.length>0)
-{
-  let counter_etk = 0;
-  let etk_post_ini = 'B';
-  for(let i=0;i<filteredSide.length;i++)
-  {
-    let etk = '';
-    if(filteredSide[i].etk.split('_')[1]!=='S1')
-    {
-      etk = 'X'+parseInt(2*counter_etk+1);
-      counter_etk++;
+      this.creaGLASS('AB', etk_post_ini, etk, etk_post_fine);
     }
     else
     {
-      etk = 'BX';
+      this.creaGLASS('AB', etk_post_ini, etk, filteredSide[i].etk);
+      etk_post_ini = filteredSide[i].etk;
     }
 
-    this.creaGLASS('BC', etk_post_ini, etk);
-    etk_post_ini = filteredSide[i].etk;
-
-    if(i==parseInt(filteredSide.length-1))
-    {
-      etk = (filteredSide[i].etk.split('_')[1]!=='S2')?'X'+parseInt(2*counter_etk+1):'CX';
-      this.creaGLASS('BC', etk_post_ini, etk);
-    }
   }
 }
 else
 { // nessuna gamba intermedia
-  this.creaGLASS('BC', 'B', 'X1');
+  etk_post_fine = 'A1';
+  if(!this.checkType('B',1)&&!this.checkType('C',1))
+  {
+    if(this.smOBJ.optionals.pedana.c>0) etk_post_fine = 'A1c';
+  }
+
+  this.creaGLASS('AB', etk_post_ini, 'Y1', etk_post_fine);
 }
 
 
+/////////////////////////////////////////
+// fine lato AB
+/////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+
+
+
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////
 // lato CD
-filteredSide = this.lista_POST.filter((el)=> {return el.etk.split('_')[0]=='CD'&&el.enabled}).sort(this.comparePosY);
-if(filteredSide.length>0)
+/////////////////////////////////////////
+
+
+etk_post_ini = 'P2';
+
+if(!this.checkType('A',1)&&!this.checkType('D',1))
 {
-  let counter_etk = 0;
-  let etk_post_ini = 'D';
+  if(this.smOBJ.optionals.pedana.a>0) etk_post_ini = 'P2a';
+}
+
+/* manca condizione di sbalzo S*! */
+
+filteredSide = this.lista_POST.filter((el)=> {return el.etk.split('_')[0]=='CD'&&el.enabled}).sort(this.comparePosY);
+if(filteredSide.length>0) // gambe intermedie?
+{
   for(let i=0;i<filteredSide.length;i++)
   {
     let etk = '';
@@ -1205,27 +1204,68 @@ if(filteredSide.length>0)
       etk = 'DY';
     }
 
-    this.creaGLASS('CD', etk_post_ini, etk);
-    etk_post_ini = filteredSide[i].etk;
+    
 
-    if(i==parseInt(filteredSide.length-1))
+    if(i==parseInt(filteredSide.length-1)) // ultima gamba intermedia
     {
-      etk = (filteredSide[i].etk.split('_')[1]!=='S2')?'Y'+parseInt(2*(counter_etk+1)):'CY';
-      this.creaGLASS('CD', etk_post_ini, etk);
+      etk = (filteredSide[i].etk.split('_')[1]!=='S2')?'Y'+parseInt(2*counter_etk+1):'CY';
+
+      if(!this.checkType('B',1)&&!this.checkType('C',1))
+      {
+        if(this.smOBJ.optionals.pedana.c>0) etk_post_fine = 'A2c';
+        else etk_post_fine = 'A2';
+      }
+
+      this.creaGLASS('CD', etk_post_ini, etk, etk_post_fine);
     }
+    else
+    {
+      this.creaGLASS('CD', etk_post_ini, etk, filteredSide[i].etk);
+      etk_post_ini = filteredSide[i].etk;
+    }
+
   }
 }
 else
 { // nessuna gamba intermedia
-  this.creaGLASS('CD', 'D', 'Y2');
+  etk_post_fine = 'A2';
+  if(!this.checkType('B',1)&&!this.checkType('C',1))
+  {
+    if(this.smOBJ.optionals.pedana.c>0) etk_post_fine = 'A2c';
+  }
+
+  this.creaGLASS('CD', etk_post_ini, 'Y2', etk_post_fine);
 }
 
+
+/////////////////////////////////////////
+// fine lato CD
+/////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////
 // lato AD
-filteredSide = this.lista_POST.filter((el)=> {return el.etk.split('_')[0]=='AD'&&el.enabled}).sort(this.comparePosX);
-if(filteredSide.length>0)
+/////////////////////////////////////////
+
+
+etk_post_ini = 'P1';
+
+if(!this.checkType('A',1)&&!this.checkType('B',1))
 {
-  let counter_etk = 0;
-  let etk_post_ini = 'A';
+  if(this.smOBJ.optionals.pedana.d>0) etk_post_ini = 'P1d';
+}
+
+/* manca condizione di sbalzo S*! */
+
+filteredSide = this.lista_POST.filter((el)=> {return el.etk.split('_')[0]=='AD'&&el.enabled}).sort(this.comparePosX);
+if(filteredSide.length>0) // gambe intermedie?
+{
   for(let i=0;i<filteredSide.length;i++)
   {
     let etk = '';
@@ -1239,25 +1279,249 @@ if(filteredSide.length>0)
       etk = 'AX';
     }
 
-    this.creaGLASS('AD', etk_post_ini, etk);
-    etk_post_ini = filteredSide[i].etk;
+    
 
-    if(i==parseInt(filteredSide.length-1))
+    if(i==parseInt(filteredSide.length-1)) // ultima gamba intermedia
     {
-      etk = (filteredSide[i].etk.split('_')[1]!=='S2')?'X'+parseInt(2*(counter_etk+1)):'DX';
-      this.creaGLASS('AD', etk_post_ini, etk);
+      etk = (filteredSide[i].etk.split('_')[1]!=='S2')?'X'+parseInt(2*counter_etk+1):'DX';
+
+      if(!this.checkType('C',1)&&!this.checkType('D',1))
+      {
+        if(this.smOBJ.optionals.pedana.b>0) etk_post_fine = 'P2b';
+        else etk_post_fine = 'P2';
+      }
+
+      this.creaGLASS('AD', etk_post_ini, etk, etk_post_fine);
     }
+    else
+    {
+      this.creaGLASS('AD', etk_post_ini, etk, filteredSide[i].etk);
+      etk_post_ini = filteredSide[i].etk;
+    }
+
   }
 }
 else
 { // nessuna gamba intermedia
-  this.creaGLASS('AD', 'A', 'X2');
+  etk_post_fine = 'P2';
+  if(!this.checkType('C',1)&&!this.checkType('D',1))
+  {
+    if(this.smOBJ.optionals.pedana.c>0) etk_post_fine = 'P2b';
+  }
+
+  this.creaGLASS('AD', etk_post_ini, 'X2', etk_post_fine);
 }
 
 
-////////////////////////////
+/////////////////////////////////////////
+// fine lato AD
+/////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////
+// lato BC
+/////////////////////////////////////////
+
+
+etk_post_ini = 'A1';
+
+if(!this.checkType('A',1)&&!this.checkType('B',1))
+{
+  if(this.smOBJ.optionals.pedana.d>0) etk_post_ini = 'A1d';
+}
+
+/* manca condizione di sbalzo S*! */
+
+filteredSide = this.lista_POST.filter((el)=> {return el.etk.split('_')[0]=='BC'&&el.enabled}).sort(this.comparePosX);
+if(filteredSide.length>0) // gambe intermedie?
+{
+  for(let i=0;i<filteredSide.length;i++)
+  {
+    let etk = '';
+    if(filteredSide[i].etk.split('_')[1]!=='S1')
+    {
+      etk = 'X'+parseInt(2*counter_etk+1);
+      counter_etk++;
+    }
+    else
+    {
+      etk = 'BX';
+    }
+
+    
+
+    if(i==parseInt(filteredSide.length-1)) // ultima gamba intermedia
+    {
+      etk = (filteredSide[i].etk.split('_')[1]!=='S2')?'X'+parseInt(2*counter_etk+1):'CX';
+
+      if(!this.checkType('C',1)&&!this.checkType('D',1))
+      {
+        if(this.smOBJ.optionals.pedana.b>0) etk_post_fine = 'A2b';
+        else etk_post_fine = 'A2';
+      }
+
+      this.creaGLASS('BC', etk_post_ini, etk, etk_post_fine);
+    }
+    else
+    {
+      this.creaGLASS('BC', etk_post_ini, etk, filteredSide[i].etk);
+      etk_post_ini = filteredSide[i].etk;
+    }
+
+  }
+}
+else
+{ // nessuna gamba intermedia
+  etk_post_fine = 'A2';
+  if(!this.checkType('C',1)&&!this.checkType('D',1))
+  {
+    if(this.smOBJ.optionals.pedana.c>0) etk_post_fine = 'A2b';
+  }
+
+  this.creaGLASS('BC', etk_post_ini, 'X1', etk_post_fine);
+}
+
+
+/////////////////////////////////////////
+// fine lato AD
+/////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
 
 }
+
+caricaVetrate() {
+this.lista_glass = [];
+let counter_etk = 0;
+
+// Configuration for each side to handle differences dynamically
+const sidesConfig = [
+  {
+    id: 'AB',
+    axis: 'Y',
+    sortFn: this.comparePosY, // Sort by Y
+    defaults: { start: 'P1', end: 'A1', noGlass: 'Y1' },
+    pedana: { start: 'a', end: 'c' },
+    // Logic for enabling pedana checks:
+    checkStart: () => !this.checkType('A', 1) && !this.checkType('D', 1),
+    checkEnd:   () => !this.checkType('B', 1) && !this.checkType('C', 1),
+    // Special labels for S1/S2 cases
+    labels: { s1: 'AY', s2: 'BY' }
+  },
+  {
+    id: 'CD',
+    axis: 'Y',
+    sortFn: this.comparePosY,
+    defaults: { start: 'P2', end: 'A2', noGlass: 'Y2' },
+    pedana: { start: 'a', end: 'c' },
+    checkStart: () => !this.checkType('A', 1) && !this.checkType('D', 1),
+    checkEnd:   () => !this.checkType('B', 1) && !this.checkType('C', 1),
+    labels: { s1: 'DY', s2: 'CY' }
+  },
+  {
+    id: 'AD',
+    axis: 'X',
+    sortFn: this.comparePosX, // Sort by X
+    defaults: { start: 'P1', end: 'P2', noGlass: 'X2' },
+    pedana: { start: 'd', end: 'b' },
+    checkStart: () => !this.checkType('A', 1) && !this.checkType('B', 1),
+    checkEnd:   () => !this.checkType('C', 1) && !this.checkType('D', 1),
+    labels: { s1: 'AX', s2: 'DX' }
+  },
+  {
+    id: 'BC',
+    axis: 'X',
+    sortFn: this.comparePosX,
+    defaults: { start: 'A1', end: 'A2', noGlass: 'X1' },
+    pedana: { start: 'd', end: 'b' },
+    checkStart: () => !this.checkType('A', 1) && !this.checkType('B', 1),
+    checkEnd:   () => !this.checkType('C', 1) && !this.checkType('D', 1),
+    labels: { s1: 'BX', s2: 'CX' }
+  }
+];
+
+// --- MAIN LOOP ---
+sidesConfig.forEach(side => {
+  
+  // 1. Determine Start Point (etk_post_ini)
+  let etk_post_ini = side.defaults.start;
+  if (side.checkStart()) {
+    if (this.smOBJ.optionals.pedana[side.pedana.start] > 0) {
+      // Appends the pedana letter to the default start (e.g., P1 -> P1a)
+      etk_post_ini += side.pedana.start; 
+    }
+  }
+
+  /* Missing condition for overhang S*! (Retained from original comment) */
+
+  // 2. Filter and Sort Posts
+  const filteredSide = this.lista_POST
+    .filter(el => el.etk.split('_')[0] === side.id && el.enabled)
+    .sort(side.sortFn.bind(this)); // Bind 'this' to maintain context if needed
+
+  // 3. Process Glass Panels
+  if (filteredSide.length > 0) {
+    // --- Has Intermediate Legs ---
+    for (let i = 0; i < filteredSide.length; i++) {
+      const currentPost = filteredSide[i];
+      const splitEtk = currentPost.etk.split('_');
+      const isS1 = splitEtk[1] === 'S1';
+      const isS2 = splitEtk[1] === 'S2';
+      let glassLabel = '';
+
+      // Determine Glass Label (middle or special S1)
+      if (!isS1) {
+        glassLabel = `${side.axis}${parseInt(2 * (counter_etk + 1))}`; // e.g., Y2, X4
+        counter_etk++;
+      } else {
+        glassLabel = side.labels.s1;
+      }
+
+      // Check if it's the LAST leg in the sequence
+      if (i === filteredSide.length - 1) {
+        // Recalculate label for the final segment if it's not S2
+        if (!isS2) {
+          glassLabel = `${side.axis}${parseInt(2 * counter_etk + 1)}`;
+        } else {
+          glassLabel = side.labels.s2;
+        }
+
+        // Determine End Point (etk_post_fine)
+        let etk_post_fine = side.defaults.end;
+        if (side.checkEnd()) {
+          if (this.smOBJ.optionals.pedana[side.pedana.end] > 0) {
+             // Appends letter (e.g., A1 -> A1c) - Check original logic if strictly appending or replacing is needed
+             // Original logic implied appending specific chars, assumed standard naming here:
+             etk_post_fine += side.pedana.end;
+          }
+        }
+
+        this.creaGLASS(side.id, etk_post_ini, glassLabel, etk_post_fine);
+      } else {
+        // Normal intermediate segment
+        this.creaGLASS(side.id, etk_post_ini, glassLabel, currentPost.etk);
+        etk_post_ini = currentPost.etk; // Move start point forward
+      }
+    }
+  } else {
+    // --- No Intermediate Legs ---
+    let etk_post_fine = side.defaults.end;
+    if (side.checkEnd()) {
+      if (this.smOBJ.optionals.pedana[side.pedana.end] > 0) {
+        etk_post_fine += side.pedana.end;
+      }
+    }
+    this.creaGLASS(side.id, etk_post_ini, side.defaults.noGlass, etk_post_fine);
+  }
+});
+}
+
 
 
 
@@ -1278,9 +1542,18 @@ if(this.checkPost('D') && this.checkPost('C')) forbidden.push('Y2','Y4','Y6');
 let test = (forbidden.includes(str)==false);
 return this.lista_vetrate.filter((el)=>{return el.name==str&&el.active==true}).length>0 && test;
 }
-getPostINFO(strPost)
+
+getPostINFO(strPost1)
 {
 let out = {};
+let strPost = strPost1;
+
+switch (strPost) {
+  case 'A1': strPost = 'B'; break;
+  case 'A2': strPost = 'C'; break;
+  case 'P2': strPost = 'D'; break;
+  case 'P1': strPost = 'A'; break;
+}
 
 let post = this.lista_POST.filter((el)=>{return el.etk==strPost;});
 if(post.length>0)
@@ -1334,150 +1607,101 @@ if(filter.length>0)
 return 0;
 }
 
-creaGLASS(lato, etk_post_ini, etk_luce)
+
+elaboraListaGlass()
+{
+// posso definire completamente la posizione solo dopo aver caricato tutti i nodi
+for(let i=0;i<this.lista_glass.length;i++)
+{
+  let dim_gamba         = this.smOBJ.dimensioni.nominali.gamba;
+  let larghezza_guida   = this.getLarghezzaGuidaVetrata(this.lista_glass[i].etk);
+
+
+  this.lista_glass[i].pos.x = parseFloat(this.getInfoNodo(this.lista_glass[i].ini).nodo.posizione.x);
+  this.lista_glass[i].pos.y = parseFloat(this.getInfoNodo(this.lista_glass[i].ini).nodo.posizione.y);
+  
+  this.lista_glass[i].disp  = this.getDisplacements(this.lista_glass[i].etk);
+
+  
+
+
+
+
+  // se vetro lungo Y
+  if(this.getInfoNodo(this.lista_glass[i].ini).nodo.posizione.x == this.getInfoNodo(this.lista_glass[i].fine).nodo.posizione.x)
+  {
+      if(this.getInfoNodo(this.lista_glass[i].ini).nodo.isgamba)
+      {
+         if(this.getInfoNodo(this.lista_glass[i].ini).nodo.posType=='TR' ||
+            this.getInfoNodo(this.lista_glass[i].ini).nodo.posType=='TL')
+         this.lista_glass[i].pos.y += dim_gamba;
+      }
+      
+      if(this.getInfoNodo(this.lista_glass[i].ini).nodo.posType=='TL')
+       this.lista_glass[i].pos.x += (dim_gamba-larghezza_guida);  
+
+      if(this.getInfoNodo(this.lista_glass[i].ini).nodo.posType=='TR')
+       this.lista_glass[i].pos.x += (-dim_gamba+larghezza_guida);
+
+
+      if(!this.checkType('A', 1) && !this.checkType('D', 1)&& (this.lista_glass[i].etk=='Y1'||this.lista_glass[i].etk=='Y2')) 
+          this.lista_glass[i].disp += (dim_gamba + this.smOBJ.optionals.pedana.a);
+      // mancano gli altri casi
+      
+
+  }
+  else // se vetro lungo X
+  {
+
+      if(this.getInfoNodo(this.lista_glass[i].ini).nodo.isgamba)
+      {
+         if(this.getInfoNodo(this.lista_glass[i].ini).nodo.posType=='TL' ||
+            this.getInfoNodo(this.lista_glass[i].ini).nodo.posType=='BL')
+         this.lista_glass[i].pos.x += dim_gamba;
+      }
+      
+      if(this.getInfoNodo(this.lista_glass[i].ini).nodo.posType=='TL')
+         this.lista_glass[i].pos.y += (dim_gamba-larghezza_guida);  
+
+      if(this.getInfoNodo(this.lista_glass[i].ini).nodo.posType=='BL')
+         this.lista_glass[i].pos.y += (-dim_gamba+larghezza_guida);   
+
+      if(!this.checkType('A', 1) && !this.checkType('B', 1)&& (this.lista_glass[i].etk=='X1'||this.lista_glass[i].etk=='X2')) 
+          this.lista_glass[i].disp += (dim_gamba + this.smOBJ.optionals.pedana.d);
+      // mancano gli altri casi
+
+  }
+}    
+}
+
+
+creaGLASS_old(lato, etk_post_ini, etk_luce, etk_post_fine)
 {
 let dim_gamba         = this.smOBJ.dimensioni.nominali.gamba;
-
-let p_quote           = {x:0, y:0};
 let p_screen          = {x:0, y:0};
-//console.log('');
-//console.log(lato, etk_post_ini, etk_luce);
-
 
 let larghezza_guida = this.getLarghezzaGuidaVetrata(etk_luce);
 
 switch(lato)
 {
  case 'AB':
-   p_quote.x   = -larghezza_guida;
-   p_quote.y   = this.getPostINFO(etk_post_ini).enabled?dim_gamba:0;
    p_screen.x  = dim_gamba-larghezza_guida;
    p_screen.y  = this.getPostINFO(etk_post_ini).enabled?dim_gamba:0;
-   if(etk_post_ini=='A'&&this.getPostINFO('A').enabled==false)
-   {
-     p_quote.y   = dim_gamba;
-     p_screen.y  = dim_gamba;
-   }
-
-   if(etk_post_ini=='Ay0')
-   {
-     //console.log('dim_gamba: '+dim_gamba);
-     etk_post_ini = 'A';
-     //p_quote.x   =  dim_gamba+5;
-     p_quote.y   = -this.smOBJ.optionals.pedana.a;
-     //p_screen.x  = dim_gamba-larghezza_guida;
-     p_screen.y  = -this.smOBJ.optionals.pedana.a;
-   }
-
-   if(etk_post_ini=='By0')
-   {
-     //console.log('dim_gamba: '+dim_gamba);
-     etk_post_ini = 'B';
-     //p_quote.x   =  -(0*dim_gamba+5);
-     p_quote.y   = dim_gamba + this.smOBJ.optionals.pedana.c-parseFloat(this.getDisplacements(etk_luce, true));
-     //p_screen.x  = dim_gamba - larghezza_guida;
-     p_screen.y  = dim_gamba + this.smOBJ.optionals.pedana.c-parseFloat(this.getDisplacements(etk_luce, true));
-   }
-
  break;
 
  case 'BC':
-   p_quote.y   = larghezza_guida+dim_gamba;
-   p_quote.x   = this.getPostINFO(etk_post_ini).enabled?dim_gamba:0;
    p_screen.y  = larghezza_guida;
-   p_screen.x  = this.getPostINFO(etk_post_ini).enabled?dim_gamba:0;
-   if(etk_post_ini=='B'&&this.getPostINFO('B').enabled==false)
-   {
-     p_quote.x   = dim_gamba;
-     p_screen.x  = dim_gamba;
-   }
-
-   if(etk_post_ini=='Cx0')
-   {
-     //console.log('dim_gamba: '+dim_gamba);
-     etk_post_ini = 'C';
-     //p_quote.y   = dim_gamba;//+5;
-     p_quote.x   = dim_gamba+this.smOBJ.optionals.pedana.b-parseFloat(this.getDisplacements(etk_luce, true));
-     //p_screen.y  = larghezza_guida;
-     p_screen.x  = dim_gamba+this.smOBJ.optionals.pedana.b-parseFloat(this.getDisplacements(etk_luce, true));
-   }
-
-   if(etk_post_ini=='Bx0')
-   {
-     //console.log('dim_gamba: '+dim_gamba);
-     etk_post_ini = 'B';
-     //p_quote.y   = dim_gamba;//+5;
-     p_quote.x   = -this.smOBJ.optionals.pedana.d;
-     //p_screen.y  = larghezza_guida;
-     p_screen.x  = -this.smOBJ.optionals.pedana.d;
-   }
-
+   p_screen.x  =this.getPostINFO(etk_post_ini).enabled?dim_gamba:0;
  break;
 
  case 'CD':
-   p_quote.x   = dim_gamba+larghezza_guida;;
-   p_quote.y   = this.getPostINFO(etk_post_ini).enabled?dim_gamba:0;
    p_screen.x  = larghezza_guida;
    p_screen.y  = this.getPostINFO(etk_post_ini).enabled?dim_gamba:0;
-   if(etk_post_ini=='D'&&this.getPostINFO('D').enabled==false)
-   {
-     p_quote.y   = dim_gamba;
-     p_screen.y  = dim_gamba;
-   }
-
-   if(etk_post_ini=='Dy0')
-   {
-     //console.log('dim_gamba: '+dim_gamba);
-     etk_post_ini = 'D';
-     //p_quote.x   =  -(0*dim_gamba+5);
-     p_quote.y   = -this.smOBJ.optionals.pedana.a;
-     //p_screen.x  = larghezza_guida;
-     p_screen.y  = -this.smOBJ.optionals.pedana.a;
-   }
-
-   if(etk_post_ini=='Cy0')
-   {
-     //console.log('dim_gamba: '+dim_gamba);
-     etk_post_ini = 'C';
-     //p_quote.x   =  -(0*dim_gamba+5);
-     p_quote.y   = dim_gamba + this.smOBJ.optionals.pedana.c-parseFloat(this.getDisplacements(etk_luce, true));
-     //p_screen.x  = larghezza_guida;
-     p_screen.y  = dim_gamba + this.smOBJ.optionals.pedana.c-parseFloat(this.getDisplacements(etk_luce, true));
-   }
-
  break;
 
  case 'AD':
-   p_quote.y   = parseFloat(dim_gamba-larghezza_guida-dim_gamba);
-   p_quote.x   = this.getPostINFO(etk_post_ini).enabled?dim_gamba:0;
    p_screen.y  = parseFloat(dim_gamba-larghezza_guida);
    p_screen.x  = this.getPostINFO(etk_post_ini).enabled?dim_gamba:0;
-   if(etk_post_ini=='A'&&this.getPostINFO('A').enabled==false)
-   {
-     p_quote.x   = dim_gamba;
-     p_screen.x  = dim_gamba;
-   }
-
-   if(etk_post_ini=='Dx0')
-   {
-     //console.log('dim_gamba: '+dim_gamba);
-     etk_post_ini = 'D';
-     //p_quote.y   =  dim_gamba+5;
-     p_quote.x   = dim_gamba+this.smOBJ.optionals.pedana.b-parseFloat(this.getDisplacements(etk_luce, true));
-     //p_screen.y  = dim_gamba-larghezza_guida;
-     p_screen.x  = dim_gamba+this.smOBJ.optionals.pedana.b-parseFloat(this.getDisplacements(etk_luce, true));
-   }
-
-   if(etk_post_ini=='Ax0')
-   {
-     //console.log('dim_gamba: '+dim_gamba);
-     etk_post_ini = 'A';
-     //p_quote.y   =  dim_gamba+5;
-     p_quote.x   = -this.smOBJ.optionals.pedana.d;
-     //p_screen.y  = dim_gamba-larghezza_guida;
-     p_screen.x  = -this.smOBJ.optionals.pedana.d;
-   }
-
  break;
 
 }
@@ -1487,15 +1711,39 @@ switch(lato)
 
 if(this.checkIFglass(etk_luce)==true)
 {
- 
 
 
- this.lista_glass.push(          {lato:lato,
-                                  pos:{y:parseFloat((this.getPostINFO(etk_post_ini).pos.y+p_screen.y)),
-                                       x:parseFloat((this.getPostINFO(etk_post_ini).pos.x+p_screen.x))},
-                                  disp: parseFloat(this.getDisplacements(etk_luce, true)),
-                                  font: 0,
-                                  etk: etk_luce});
+  this.lista_glass.push(          { lato:lato,
+                                    pos:{y:parseFloat((p_screen.y)),
+                                         x:parseFloat((p_screen.x))},
+                                    disp: 0,
+                                    font: 0,
+                                    etk: etk_luce,
+                                    ini: etk_post_ini,
+                                    fine:etk_post_fine
+                                  });
+}
+
+
+
+}
+
+creaGLASS(lato, etk_post_ini, etk_luce, etk_post_fine)
+{
+
+if(this.checkIFglass(etk_luce)==true)
+{
+
+
+  this.lista_glass.push(          { lato:lato,
+                                    pos:{y:0,
+                                         x:0},
+                                    disp: 0,
+                                    font: 0,
+                                    etk: etk_luce,
+                                    ini: etk_post_ini,
+                                    fine:etk_post_fine
+                                  });
 }
 
 
@@ -1575,6 +1823,7 @@ return sDis;
 
 disegnaGLASSsemplice(lato, pos, lunghezzaX, incrementoFont, etk_luce)
 {
+let FONT_FAMILY = "Helvetica, Arial, sans-serif";
 let lunghezza = parseFloat(lunghezzaX-0.2);
 
 let fontSize = parseFloat(3+1*incrementoFont);
@@ -2066,6 +2315,8 @@ return sDis;
 
 disegna_quota_lattoneria(pos, gradi, info)
 {
+let FONT_FAMILY = "Helvetica, Arial, sans-serif";
+
 let fontSize = parseFloat(0.2);
 let offsetY  = parseFloat(0.51*fontSize);
 let spessore = parseFloat(0.015);
@@ -2385,9 +2636,9 @@ return sDis;
   /*
    * Calcola i segni (orientamenti) del punto p rispetto a ciascun lato del triangolo.
    * I vertici del triangolo devono essere forniti in un ordine consistente (es. orario o antiorario)
-   * affinché i segni abbiano la stessa interpretazione.
+   * affinchÃ© i segni abbiano la stessa interpretazione.
    * Se i vertici non sono ordinati, questo metodo potrebbe richiedere una normalizzazione.
-   * Tuttavia, in pratica, per un triangolo dato, se p è interno, i segni saranno tutti uguali.
+   * Tuttavia, in pratica, per un triangolo dato, se p Ã¨ interno, i segni saranno tutti uguali.
    */
   const s1 = this.sign(v1, v2, p); // Segno rispetto al lato v1-v2
   const s2 = this.sign(v2, v3, p); // Segno rispetto al lato v2-v3
@@ -2396,14 +2647,14 @@ return sDis;
   /*
    * Per un punto all'interno (o sul bordo), tutti i segni devono avere lo stesso orientamento
    * (tutti non negativi o tutti non positivi).
-   * Se un segno è zero, significa che il punto è sul lato corrispondente.
+   * Se un segno Ã¨ zero, significa che il punto Ã¨ sul lato corrispondente.
    */
   const has_neg = (s1 < 0) || (s2 < 0) || (s3 < 0);
   const has_pos = (s1 > 0) || (s2 > 0) || (s3 > 0);
 
-  // Se ci sono sia segni negativi che positivi, il punto è fuori.
+  // Se ci sono sia segni negativi che positivi, il punto Ã¨ fuori.
   // Se tutti i segni sono zero, i punti sono collineari (non un triangolo valido o punto sul vertice).
-  // Se tutti i segni sono positivi o tutti negativi (o zero), il punto è dentro o sul bordo.
+  // Se tutti i segni sono positivi o tutti negativi (o zero), il punto Ã¨ dentro o sul bordo.
   return !(has_neg && has_pos);
   }
 
@@ -2437,7 +2688,9 @@ return sDis;
 
 
   calcolaDislivello(point){      
-    // con quattro punti distinti, posso infividuare fino a 4 piani diversi.
+    // attenzione: 
+
+    // con quattro punti distinti, posso individuare fino a 4 piani diversi.
     
     // individuo un punto centrale tra i 4 vertici
     let centroid = this.calculateCentroidOfFourPoints(this.grafica.piano.vertici.vP1, this.grafica.piano.vertici.vA1, this.grafica.piano.vertici.vA2, this.grafica.piano.vertici.vP2);
@@ -2524,7 +2777,7 @@ return sDis;
     // ordino i piani in base alla distanza del punto in esame dal vertice del triangolo riferito al piano
     info.sort((a, b) => a.v_distance - b.v_distance);
 
-    // se la distanza dal vertice è nulla, vuol dire che il punto in esame coincide con un vertice, non serve quindi fare troppi conti
+    // se la distanza dal vertice Ã¨ nulla, vuol dire che il punto in esame coincide con un vertice, non serve quindi fare troppi conti
     if(info[0].v_distance==0) 
       return info[0].distance;
     else
@@ -2569,6 +2822,7 @@ return sDis;
       return this.cloneMyObj(out);
   }
 
+  /*
   CaricaCOMPONENTFLAGS_PEDANA() {
       let PEDANA_COMPONENTS_FLAG = [];
 
@@ -2640,6 +2894,134 @@ return sDis;
 
       return this.cloneMyObj(PEDANA_COMPONENTS_FLAG);
   }
+  */    
+
+
+CaricaCOMPONENTFLAGS_PEDANA() {
+      let PEDANA_COMPONENTS_FLAG = [];
+
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '010601', name: 'PROFILO COVER ESTERNA',                     toBeSummed:false,                 pallinatura: '9/1', active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'PERIM', etk:'', peso:0.7});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '010625', name: 'PROFILO L ANGOLO',                          toBeSummed:false, pallinatura: '9/2', active: false, compliant: false, counter:0, funzione:  null, lunghezza:0, opt:'', gruppo:'PERIM', etk:'', peso:0.25});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '010602', name: 'PROFILO CON CAVA',                          toBeSummed:false, pallinatura: '8/1', active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'INT', etk:'', peso:0.6});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '010383', name: 'PROFILO A C',                               toBeSummed:false, pallinatura: '8/2', active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'INT', etk:'', peso:0.16});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '146137', name: 'VITI PROFILO CON CAVA',                     toBeSummed:true, pallinatura: '8/3', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'INT', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '010600', name: 'PROFILO STRUTTURALE INTERNO',               toBeSummed:false, pallinatura: '7/1', active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'INT', etk:'', peso:4.5});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '020182', name: 'GUARNIZIONE A FUNGO INT',                   toBeSummed:false, pallinatura: '7/2', active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'INT', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: 'ZZZVE2', name: 'VASCHETTA TIPO 2',                          toBeSummed:false, pallinatura: '10/2', active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'GLASS', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '010599', name: 'PROFILO STRUTTURALE ESTERNO',               toBeSummed:false, pallinatura: '6/1', active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'INT', etk:'', peso:5.2});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '020182', name: 'GUARNIZIONE A FUNGO EXT',                   toBeSummed:false, pallinatura: '6/2', active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'INT', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '030218', name: 'PROFILO A L',                               toBeSummed:false, pallinatura: '6/3', active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'INT', etk:'', peso:0.15});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111445', name: 'CLIPS',                                     toBeSummed:true, pallinatura: '6/4', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'INT', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '146159', name: 'VITI CLIPS',                                toBeSummed:true, pallinatura: '6/5', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'INT', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: 'ZZZVE1', name: 'VASCHETTA TIPO 1',                          toBeSummed:false, pallinatura: '10/1', active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'GLASS', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '131370', name: 'GIUNZIONE PROFILI',                         toBeSummed:true, pallinatura: '10/1', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:1.3});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '122199', name: 'GIUNZIONE COVER',                           toBeSummed:true, pallinatura: '10/2', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0.007});
+      
+      
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: 'XXY000', name: 'MAGATELLO X',                               toBeSummed:false, pallinatura: '9/10', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '131365', name: 'PORTA ZAVORRE',                             toBeSummed:true, pallinatura: '12/1',active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'DECK012', etk:'', peso:0});
+      
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '010600', name: 'PROFILO STRUTTURALE INTERNO ZAVORRE',       toBeSummed:false, pallinatura: '12/2',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'DECK012', etk:'', peso:4.5});
+      // nuovi kit
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '272386', name: 'KIT GIUNZIONE STRUTTURALE ANGOLO',          toBeSummed:true,  pallinatura: '0/1',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '272387', name: 'KIT COLLEGAMENTO PROFILI',                  toBeSummed:true,  pallinatura: '0/2',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '272388', name: 'KIT PIASTRINO COMPENSAZIONE ANGOLO',        toBeSummed:true,  pallinatura: '0/3',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '272389', name: 'KIT COLLEGAMENTO PROFILI ESTERNI',          toBeSummed:true,  pallinatura: '0/4',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '272390', name: 'KIT STAFFA FISSAGGIO A MURO PEDANA',        toBeSummed:true,  pallinatura: '0/5',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '272391', name: 'KIT STAFFA TELESCOPICA PEDANA',             toBeSummed:true,  pallinatura: '0/6',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '122250', name: 'STAFFA ANTI SOLLEVAMENTO 0-12 CM',          toBeSummed:true,     pallinatura: '0/6',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '122251', name: 'STAFFA ANTI SOLLEVAMENTO 8-20 CM',          toBeSummed:true,     pallinatura: '0/6',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '122275', name: 'STAFFA ANTI SOLLEVAMENTO 18-35 CM',         toBeSummed:true,      pallinatura: '0/6',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '170039', name: 'PROLUNGA DISLIVELLI H10 cm L400 cm PEDANA', toBeSummed:true,            pallinatura: '0/6',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '170040', name: 'PROLUNGA DISLIVELLI H20 cm L400 cm PEDANA', toBeSummed:true,            pallinatura: '0/6',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '170041', name: 'PROLUNGA DISLIVELLI H30 cm L400 cm PEDANA', toBeSummed:true,            pallinatura: '0/6',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '170042', name: 'PROLUNGA DISLIVELLI H40 cm L400 cm PEDANA', toBeSummed:true,            pallinatura: '0/6',active: false, compliant: false, counter:0, funzione: null, lunghezza:'', opt:'', gruppo:'', etk:'', peso:0});
+
+      
+      //martinetti basi e prolunghe
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111487', name: 'T0',                                        toBeSummed:true, pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});  
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111483', name: 'T1',                                        toBeSummed:true, pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});  
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111482', name: 'T2',                                        toBeSummed:true, pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});  
+
+
+      //PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111482', name: 'T0', pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111478', name: 'B1',                                        toBeSummed:true, pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111479', name: 'B2',                                        toBeSummed:true, pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111480', name: 'B3',                                        toBeSummed:true, pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111484', name: 'P0',                                        toBeSummed:true, pallinatura: '10/1', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111485', name: 'P1',                                        toBeSummed:true, pallinatura: '10/1', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111486', name: 'P2',                                        toBeSummed:true, pallinatura: '10/1', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+
+      // premium
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111501', name: 'S1',                                        toBeSummed:true, pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111495', name: 'S2',                                        toBeSummed:true, pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111496', name: 'S3',                                        toBeSummed:true, pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111497', name: 'S4',                                        toBeSummed:true, pallinatura: '10/0', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+      
+      PEDANA_COMPONENTS_FLAG.push({acronimo:'', smeup: '111500', name: 'X0',                                        toBeSummed:true, pallinatura: '10/1', active: false, compliant: false, counter:0, funzione: null, lunghezza:0, opt:'', gruppo:'', etk:'', peso:0});
+
+      return this.cloneMyObj(PEDANA_COMPONENTS_FLAG);
+  }    
+
+ricodificaMartinetto(smeup) {
+switch (smeup) {
+  case '111487': return 'GOMMA ANTIRUMORE 1 MM';
+  case '111483': return 'GOMMA ANTIRUMORE 2 MM';
+  case '111482': return 'GOMMA ANTIRUMORE 3 MM';
+
+  case '111478': return 'STD 10-20';
+  case '111479': return 'STD 18-36';
+  case '111480': return 'STD 24-60';
+  case '111484': return 'EXT STD 25';
+  case '111485': return 'EXT STD 50';
+  case '111486': return 'EXT STD 100';
+
+  case '111500': return 'EXT PREMIUM';
+  case '111501': return 'PREMIUM 37-60';
+  case '111495': return 'PREMIUM 60-94';
+  case '111496': return 'PREMIUM 94-150';
+  case '111497': return 'PREMIUM 150-200';
+
+
+  default:
+    return null; 
+}
+}
+
+ricodificaMartinettoAcronimo(acronimo) {
+switch (acronimo) {
+  case 'T0': return '111487';
+  case 'T1': return '111483';
+  case 'T2': return '111482';
+
+  case 'B1': return '111478';
+  case 'B2': return '111479';
+  case 'B3': return '111480';
+  case 'P0': return '111484';
+  case 'P1': return '111485';
+  case 'P2': return '111486';
+
+  case 'X0': return '111500';
+  case 'S1': return '111501';
+  case 'S2': return '111495';
+  case 'S3': return '111496';
+  case 'S4': return '111497';
+
+
+  default:
+    return null; 
+}
+}
+
+
+
+
+
+
+
   resetALLPEDANACOMPONENTSFLAG() {
       for (let i = 0; i < this.PEDANA_COMPONENTS_FLAG.length; i++) {
           //SetGetFLAG(COMPONENTS_FLAG[i].name, 1, false);
@@ -2929,7 +3311,7 @@ return sDis;
       /* Attenzione: la posizione delle gambe della pergola (in lista_POST) si riferisce all'angolo in alto a sinistra, quindi dipende dal tipo di gamba.
          I nodi della pedana, invece, si riferiscono al vertice "spigoloso" della piastra del nodo e non dipendono dal tipo di gamba.
          Serve una compensazione:
-         'A', 'AB_S1', 'AB_S2', 'AB_A1', 'AB_A2', 'AD_S1', 'AD_S2', 'AD_A1', 'AD_A2' => sono già ok perchè il vertice della gamba corrisponde già vertice spigoloso piastra
+         'A', 'AB_S1', 'AB_S2', 'AB_A1', 'AB_A2', 'AD_S1', 'AD_S2', 'AD_A1', 'AD_A2' => sono giÃ  ok perchÃ¨ il vertice della gamba corrisponde giÃ  vertice spigoloso piastra
          'D', 'CD_S1', 'CD_S2', 'CD_A1', 'CD_A2' => devo aggiungere in x la dimensione della gamba
          'C' => devo aggiungere la dimensione della gamba sia in x che in y
           'B', 'BC_S1', 'BC_S2', 'BC_A1', 'BC_A2' => devo aggiungere la dimensione della gamba in y
@@ -3053,7 +3435,7 @@ return sDis;
               
               let end_run = false;
 
-              if(lista_linkTraNodi[i].tipo[1]===false) // se non è un nodo
+              if(lista_linkTraNodi[i].tipo[1]===false) // se non Ã¨ un nodo
               {
                   while(end_run==false)
                       {
@@ -3081,7 +3463,7 @@ return sDis;
               end     = new_end;
               end_run = false;
               let new_start = start;
-              if(lista_linkTraNodi[i].tipo[0]===false) // se non è un nodo
+              if(lista_linkTraNodi[i].tipo[0]===false) // se non Ã¨ un nodo
               {
                   while(end_run==false)
                       {
@@ -3116,12 +3498,12 @@ return sDis;
 
       // se entrambi i nodi sono "nodo semplice", spengo il link
       // CONTROLLARE!!!!!!!
-      /*
+      
       lista_linkTraNodi = lista_linkTraNodi.filter((el)=>{
           return !(this.getInfoNodo(el.vertici[0]).nodo.tipo=='nodo semplice' && 
                    this.getInfoNodo(el.vertici[1]).nodo.tipo=='nodo semplice') 
           });
-      */    
+          
 
       let lista_link_proibiti = [];
       
@@ -3389,8 +3771,8 @@ return sDis;
     for(let i=0;i<n_strip;i++)
     {
       let posizionato = false;
-      //console.log('');
-      //console.log(i, this.lista_stripLED[i].lunghezza);
+      console.log('');
+      console.log(i, this.lista_stripLED[i].lunghezza);
 
       let minimo = {scarto:1000, indice:0};
       for(let j=0;j<lista_NOS.length;j++)
@@ -3403,30 +3785,31 @@ return sDis;
             minimo.scarto = parseFloat(lista_NOS[j].resto-this.lista_stripLED[i].lunghezza);
             minimo.indice = j;
             posizionato = true;
-            //console.log('trovato NOS', j, minimo.scarto);            
+            console.log('trovato NOS', j, minimo.scarto);            
           }
       }
 
       if(!posizionato)
       {
-        //console.log('non ho trovato alcun NOS presente: ne aggiungo');
+        console.log('non ho trovato alcun NOS presente: ne aggiungo');
         let lun_ini = 700;//(this.lista_stripLED[i].lunghezza>500)?700:500; 
         lista_NOS.push({lunghezza: lun_ini,
                         pezzi:1, 
                         resto:parseFloat(lun_ini-this.lista_stripLED[i].lunghezza),
                         indice:lista_NOS.length 
                         });
-        //console.log(this.cloneMyObj(lista_NOS));                
+        console.log(this.cloneMyObj(lista_NOS));                
       }
       else
       {
-          //console.log('NOS trovato: ', minimo.indice);
+          console.log('NOS trovato: ', minimo.indice);
           lista_NOS[minimo.indice].pezzi++;
           lista_NOS[minimo.indice].resto = lista_NOS[minimo.indice].resto-this.lista_stripLED[i].lunghezza;
-          //console.log(this.cloneMyObj(lista_NOS[minimo.indice]));                
+          console.log(this.cloneMyObj(lista_NOS[minimo.indice]));                
       } 
     }
-    
+    console.log(lista_NOS);
+
     for(let i=0;i<lista_NOS.length;i++)
     {
       let str = "NOS ";
@@ -3438,7 +3821,7 @@ return sDis;
             str += "4000K ";
          else
          {
-           if(this.smOBJ.electronics.side.ab==2||this.smOBJ.electronics.side.bc==2||this.smOBJ.electronics.side.cd==2||this.smOBJ.electronics.side.ad==2) 
+           if(this.smOBJ.electronics.side.ab==4||this.smOBJ.electronics.side.bc==4||this.smOBJ.electronics.side.cd==4||this.smOBJ.electronics.side.ad==4) 
             str += "3000K ";
          } 
       }
@@ -3447,7 +3830,7 @@ return sDis;
         str += "7m";
       else
         str += "5m";
-      
+      console.log(str);
       this.USINGComponents(str, 1, true);     
 
     }
@@ -3471,7 +3854,8 @@ return sDis;
       let start        = {};
       let stop         = {};
       let lunghezza    = 0;
-      let compensazione= -0.2;
+      let compensazione= -1;  // cambiato in -1cm
+
       if(dir=="hor")
       {
          if(n1.nodo.posizione.x>n0.nodo.posizione.x) 
@@ -3730,13 +4114,68 @@ return sDis;
      if(start.nodo.hidden.isHidden && stop.nodo.hidden.isHidden && link.piastra_compensazione.inizio) {link.piastra_compensazione.inizio = false; link.hidden = true;}
      if(start.nodo.hidden.isHidden && stop.nodo.hidden.isHidden && link.piastra_compensazione.fine)   {link.piastra_compensazione.fine   = false; link.hidden = true;}
 
-     link.vertici_ordinati = {start: start.nodo.etk, stop:stop.nodo.etk};  
+     link.vertici_ordinati  = {start: start.nodo.etk, stop:stop.nodo.etk};
+     link.tipoProfilone     = this.codificaTipoProfilone(link).tipoProfilone;
+     link.rifModulo         = this.codificaTipoProfilone(link).rifModulo;
+     //if(this.smOBJ.module_ref!=='0') link.tipoProfilone += ' ('+this.smOBJ.module_ref+')';  
      ///////////////////////////////////////////////////////////////
      link.svgPiastre = this.svgPiastreCompensazione(link);
 
 
      return this.cloneMyObj(link);
   }
+
+codificaTipoProfilone(link) {
+  const n0_tipo = this.getInfoNodo(link.vertici[0]).nodo.tipo;
+  const n1_tipo = this.getInfoNodo(link.vertici[1]).nodo.tipo;
+  const hasPiastraCompensazione = link.piastra_compensazione.inizio || link.piastra_compensazione.fine;
+
+  const isNodoGamba     = (tipo) => tipo === 'nodo gamba';
+  const isNodoEsterno   = (tipo) => tipo === 'nodo esterno';
+  const isNodoSemplice  = (tipo) => tipo === 'nodo semplice';
+
+  //console.log(this.cloneMyObj(this.getInfoNodo(link.vertici[0])));
+  //console.log(this.cloneMyObj(this.getInfoNodo(link.vertici[1])));
+  //console.log(n0_tipo, n1_tipo, link.tipo_profilo, hasPiastraCompensazione);
+
+  let tipoProfilone = '';
+  let rifModulo     = '';
+  let out = {};
+  
+
+  if (link.tipo_profilo === "esterno") 
+    {
+      rifModulo     = (parseInt(this.smOBJ.module_ref)!==0)?this.smOBJ.module_ref:'';  
+      tipoProfilone = "G";
+        if (isNodoGamba(n0_tipo) && isNodoGamba(n1_tipo)) 
+          {
+            tipoProfilone += '1';
+        } else if ((isNodoGamba(n0_tipo) || isNodoGamba(n1_tipo)) && hasPiastraCompensazione) {
+            tipoProfilone += '2';
+        } else if (isNodoEsterno(n0_tipo) && isNodoEsterno(n1_tipo)) {
+            tipoProfilone += '3';
+        } else if ((isNodoEsterno(n0_tipo) || isNodoEsterno(n1_tipo)) && hasPiastraCompensazione) {
+            tipoProfilone += '4';
+        }
+    } 
+    else if (link.tipo_profilo === "interno") 
+      {
+        rifModulo     = (parseInt(this.smOBJ.module_ref)!==0)?this.smOBJ.module_ref:'';
+        tipoProfilone = "H";
+        if (isNodoGamba(n0_tipo) && isNodoGamba(n1_tipo)) {
+            tipoProfilone += '1';
+        } else if ((isNodoGamba(n0_tipo) || isNodoGamba(n1_tipo)) && hasPiastraCompensazione) {
+            tipoProfilone += '2';
+        } else if ((isNodoSemplice(n0_tipo) || isNodoSemplice(n1_tipo)) && hasPiastraCompensazione) {
+            tipoProfilone += '3';
+        } else if (isNodoSemplice(n0_tipo) && isNodoEsterno(n1_tipo)) {
+            tipoProfilone += '4';
+        }
+      }
+  out.tipoProfilone = tipoProfilone;
+  out.rifModulo     = rifModulo;
+  return out;
+}
 
   round(x, digit = 1){ 
       return parseFloat(x);//;parseInt(x*Math.pow(10, digit))/Math.pow(10, digit);
@@ -3752,14 +4191,14 @@ return sDis;
 
     // L'alfabeto di 52 caratteri
       const alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-      const base = alphabet.length; // La nostra base è 52
+      const base = alphabet.length; // La nostra base Ã¨ 52
 
-      // Verifica se il numero è un intero non negativo
+      // Verifica se il numero Ã¨ un intero non negativo
       if (!Number.isInteger(number) || number < 0) {
         return "Inserisci un numero intero non negativo.";
       }
       
-      // Se il numero è 0, restituisci la prima lettera dell'alfabeto
+      // Se il numero Ã¨ 0, restituisci la prima lettera dell'alfabeto
       if (number === 0) {
         return alphabet[0];
       }
@@ -3767,7 +4206,7 @@ return sDis;
       let result = "";
       let tempNumber = number;
 
-      // Finchè il numero è maggiore di 0, continua a dividere per la nostra base (52)
+      // FinchÃ¨ il numero Ã¨ maggiore di 0, continua a dividere per la nostra base (52)
       while (tempNumber > 0) {
         let remainder = tempNumber % base;
         result = alphabet[remainder] + result;
@@ -3787,6 +4226,7 @@ return sDis;
       {
           //console.log( obj.name ,  obj.lunghezza, obj.n)
           out.index       = this.BOM.length;
+          out.toBeSummed  = code[0].toBeSummed;
           out.name        = obj.name;
           out.smeup       = code[0].smeup;
           out.counter     = obj.n;
@@ -3798,8 +4238,6 @@ return sDis;
           out.newcode     = out.codifica+this.convertNumberToLetters(parseInt(out.smeup));
 
           this.BOM.push(this.cloneMyObj(out));
-
-         // for(let i=0;i<obj.n;i++) this.USINGComponentsPEDANA(obj.name, 'xx',  obj.gruppo,  obj.lunghezza);
       }
       else
       {
@@ -3820,7 +4258,7 @@ return sDis;
     }
   }
 
-  ElaboraBOMperSMEUP()
+  ElaboraBOMperSMEUP_old()
   {
     // lista codici da trasformare da lunghezza in pz (a causa di ml)
     let lista_ml = ['020182'];
@@ -3843,6 +4281,126 @@ return sDis;
       }
     }
   }
+
+
+ElaboraAggregazioneSemplice() {
+// Contenitori temporanei
+const elementiDaMantenere = [];
+const mappaAggregati = {}; // Usiamo un oggetto come mappa per raggruppare per 'smeup'
+
+// 1. Iteriamo su tutta la BOM una sola volta
+for (const item of this.BOM) {
+  
+  // Controlliamo se l'elemento ha il flag per essere sommato
+  if (item.toBeSummed === true) {
+    const codice = item.smeup;
+
+    // Se non abbiamo ancora incontrato questo codice, creiamo la voce base
+    if (!mappaAggregati[codice]) {
+      // Cloniamo il primo elemento trovato per mantenere la struttura
+      mappaAggregati[codice] = this.cloneMyObj(item);
+      // Azzeriamo il counter perchÃ© lo ricalcoleremo sommando tutto
+      mappaAggregati[codice].counter = 0; 
+      mappaAggregati[codice].ref = 'ALL';
+    }
+
+    // Sommiamo il valore corrente al totale accumulato
+    // Usiamo parseFloat per sicurezza nel caso i dati siano stringhe
+    const quantita = parseFloat(item.counter) || 0;
+    mappaAggregati[codice].counter += quantita;
+
+  } else {
+    // Se non ha il flag, lo spostiamo direttamente nella lista dei mantenuti
+    elementiDaMantenere.push(item);
+  }
+}
+
+// 2. Trasformiamo la mappa degli aggregati in un semplice array
+const nuoviElementiAggregati = Object.values(mappaAggregati);
+
+
+// 4. Aggiorniamo la BOM principale unendo i due gruppi
+this.BOM = [...elementiDaMantenere, ...nuoviElementiAggregati];
+}
+
+
+ElaboraBOMperSMEUP() {
+this.ElaboraAggregazioneSemplice();
+
+// 1. Define the list of codes that require aggregation (from length to pieces).
+const codesToAggregate = ['020182'];
+
+// Iterate over each code that needs aggregation
+for (const code of codesToAggregate) {
+  // 2. Filter the elements in the BOM that match the current code.
+  const matchingElements = this.BOM.filter(el => el.smeup === code);
+
+  if (matchingElements.length > 0) {
+    // 3. Calculate the total aggregated value for the code.
+    // Calculation: Sum of (counter * lunghezza / 100)
+    const totalAggregatedValue = matchingElements.reduce((accumulator, item) => {
+      // Use unary plus (+) to quickly convert string numbers to actual numbers if needed,
+      // otherwise parseFloat is acceptable as used in the original.
+      const length = parseFloat(item.lunghezza) || 0;
+      const counter = parseFloat(item.counter) || 0;
+      return accumulator + (counter * length / 100);
+    }, 0);
+
+    // 4. Create the new aggregated BOM item.
+    // Use Math.ceil(value * 100) / 100 to round up to the nearest two decimal places.
+    const roundedCounter = Math.ceil(totalAggregatedValue * 100) / 100;
+    
+    // Clone the structure of the first matching element
+    let aggregatedItem = this.cloneMyObj(matchingElements[0]); 
+    
+    aggregatedItem.ref = 'ALL';
+    aggregatedItem.lunghezza = 0; // Resetting length as it's now aggregated into the counter
+    aggregatedItem.counter = roundedCounter;
+
+    // 5. Update the main BOM array.
+    // a) Filter out all original matching elements.
+    const filteredBOM = this.BOM.filter(el => el.smeup !== code);
+    
+    // b) Add the new aggregated item.
+    this.BOM = this.cloneMyObj(filteredBOM); // Assuming cloneMyObj is necessary for deep copy
+    this.BOM.push(aggregatedItem);
+  }
+}
+}
+
+caricaCompElettronicaSuBOM()
+{
+  // inserisco in distinta anche la parte elettronica
+  //console.log(this.COMPONENTS_FLAG.filter((el)=>{return el.counter>0;}));
+  console.log('');
+  console.log('////////////////////////////////////////////////////////////////////////////////////');
+  console.log('************************************************************************************');
+  console.log(this.cloneMyObj(this.COMPONENTS_FLAG));
+  for(let i=0; i<this.COMPONENTS_FLAG.length;i++)
+  {
+    console.log(i, this.COMPONENTS_FLAG[i].counter);
+    if(this.COMPONENTS_FLAG[i].counter>0)
+    {
+            
+            let out = {};
+
+            out.index       = this.BOM.length;
+            out.name        = this.COMPONENTS_FLAG[i].name;
+            out.smeup       = this.COMPONENTS_FLAG[i].smeup;
+            out.counter     = this.COMPONENTS_FLAG[i].counter;
+            out.ref         = "ELECTRONICS";
+            out.codifica    = "ELECTRONICS";
+            out.lunghezza   = this.COMPONENTS_FLAG[i].lunghezza;
+            out.newcode     = "ELECTRONICS";;
+            console.log(out);
+            this.BOM.push(this.cloneMyObj(out));
+            
+        
+    }      
+  }
+  console.log('************************************************************************************');
+  console.log('------------------------------------------------------------------------------------')
+}
 
 
   getInfoNodo(etk){
@@ -4884,15 +5442,26 @@ return sDis;
       }
       //console.log(this.cloneMyObj(lista_nodi));
 
-      ////////////////////////////////////////////////////////////////////////////////// 
+   
+   
+       
 
 
       ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-      
+      // lista nodi protetti da vetrate, non possono essere rimossi:
+      let node_protected = [];
+      for(let i=0;i<this.lista_glass.length;i++)
+      {
+        
+        if(!node_protected.includes(this.lista_glass[i].ini)) node_protected.push(this.lista_glass[i].ini);
+        if(!node_protected.includes(this.lista_glass[i].fine)) node_protected.push(this.lista_glass[i].fine);
+      }
+      ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
       let toBeRemoved = []; 
       for(let i=0;i<lista_nodi.length;i++)
       {
-          // controllo se i "nodi gamba intermedia" hanno più di due nodi adiacenti: in caso positivo tolgo i nodi verso i profili esterni
+          // controllo se i "nodi gamba intermedia" hanno piÃ¹ di due nodi adiacenti: in caso positivo tolgo i nodi verso i profili esterni
           if(['AB', 'BC', 'CD', 'AD'].includes(lista_nodi[i].etk.split('_')[0]) && lista_nodi[i].isgamba && lista_nodi[i].etk.split('*').length<2)
           {
              let nome_nodo = lista_nodi[i].etk;
@@ -4900,7 +5469,7 @@ return sDis;
              console.log(lista_nodi[i].etk)
              console.log(this.getNumeroVicini(lista_nodi[i].vicini));
 
-             /// cerco il nodo semplice più distante
+             /// cerco il nodo semplice piÃ¹ distante
              let maxDistance = -1;
              let mostDistant = null;
              let numSemplici = 0;
@@ -4908,7 +5477,7 @@ return sDis;
              {
                   let tmpY = lista_nodi.filter((el)=>{return el.etk==this.getNumeroVicini(lista_nodi[i].vicini)[k];});
                   //console.log(tmpY);
-                  if(tmpY.length>0 && tmpY[0].tipo.split('-')[0]=="nodo semplice")
+                  if(tmpY.length>0 && (tmpY[0].tipo.split('-')[0]=="nodo semplice" || tmpY[0].tipo=="nodo gamba-muro") &&!node_protected.includes(tmpY[0].etk))  //"nodo gamba-muro"
                       {
                          numSemplici++; 
                          let dist = this.getNodeDistance(lista_nodi[i].posizione, tmpY[0].posizione);
@@ -4929,18 +5498,18 @@ return sDis;
                {
                   let adiacente = lista_nodi.filter((el)=>{return el.etk.split('-')[0]==nome_nodo && el.etk.split('-').length>1;});
                   let tmp = lista_nodi.filter((el)=>{return el.etk==adiacente[0].etk});
-                  toBeRemoved.push(adiacente[0].etk);
+                   if(!node_protected.includes(adiacente[0].etk)) toBeRemoved.push(adiacente[0].etk);
                }
                console.log(toBeRemoved);
              }
           }
           
-          // controllo se i "nodi gamba" hanno più di due nodi semplici adiacenti: in caso positivo tolgo i nodi semplici più lontani
+          // controllo se i "nodi gamba" hanno piÃ¹ di due nodi semplici adiacenti: in caso positivo tolgo i nodi semplici piÃ¹ lontani
           if(['P1', 'P2', 'A1', 'A2'].includes(lista_nodi[i].etk))
           {
              let nome_nodo = lista_nodi[i].etk;
 
-             /// cerco il nodo semplice più distante
+             /// cerco il nodo semplice piÃ¹ distante
              let maxDistance = -1;
              let mostDistant = null;
              let numSemplici = 0;
@@ -4948,8 +5517,7 @@ return sDis;
              {
                   let tmpY = lista_nodi.filter((el)=>{return el.etk==this.getNumeroVicini(lista_nodi[i].vicini)[k];});
                   //console.log(tmpY);
-                  if(tmpY.length>0 && tmpY[0].tipo.split('-')[0]=="nodo semplice")
-                  //if(tmpY.length>0)
+                  if(tmpY.length>0 && tmpY[0].tipo.split('-')[0]=="nodo semplice"&&!node_protected.includes(tmpY[0].etk))
                       {
                          numSemplici++; 
                          let dist = this.getNodeDistance(lista_nodi[i].posizione, tmpY[0].posizione);
@@ -4969,7 +5537,7 @@ return sDis;
                {
                   let adiacente = lista_nodi.filter((el)=>{return el.etk.split('-')[0]==nome_nodo && el.etk.split('-').length>1;});
                   let tmp = lista_nodi.filter((el)=>{return el.etk==adiacente[0].etk});
-                  toBeRemoved.push(adiacente[0].etk);
+                  if(!node_protected.includes(adiacente[0].etk)) toBeRemoved.push(adiacente[0].etk);
                }
                console.log(toBeRemoved);
              }
@@ -4985,7 +5553,7 @@ return sDis;
                                                              el.tipo.split('-')[0]=="nodo semplice"&&
                                                              el.gamba_rif!==this.reMapNode(lista_nodi[i].etk);});
                     
-                  for(let j=0;j<tmpY.length;j++) toBeRemoved.push(tmpY[j].etk);
+                  for(let j=0;j<tmpY.length;j++) if(!node_protected.includes(tmpY[j].etk)) toBeRemoved.push(tmpY[j].etk);
              }               
 
           }  
@@ -4994,11 +5562,35 @@ return sDis;
 
       //console.log(toBeRemoved);
 
+      
+
       for(let i=0;i<lista_nodi.length;i++)
           {
               lista_nodi[i].vicini    = {UP:{etk:null, marker:false}, LEFT:{etk:null, marker:false}, DOWN:{etk:null, marker:false}, RIGHT:{etk:null, marker:false}};  
               if(toBeRemoved.includes(lista_nodi[i].etk)) lista_nodi[i].enabled = false; 
           }
+
+
+      ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+      
+      // lista nodi-teorici sotto le vetrate, devono essere sempre attivi:
+      /*
+      for(let i=0;i<this.lista_glass.length;i++)
+      { 
+        let tmpINI = this.lista_glass[i].ini;
+        let tmpFIN = this.lista_glass[i].fine;  
+        
+        for(let i=0;i<lista_nodi.length;i++)
+        {
+            if(lista_nodi[i].etk==tmpINI && !lista_nodi[i].enabled) lista_nodi[i].enabled = true;
+            if(lista_nodi[i].etk==tmpFIN && !lista_nodi[i].enabled) lista_nodi[i].enabled = true; 
+        }
+        
+      }
+        */
+      ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+
 
    
       lista   = this.cloneMyObj(lista_nodi);  // clone temporaneo, solo per input
@@ -5019,7 +5611,7 @@ return sDis;
         
 
 
-      // se un nodo ha un solo vicino, deve trasformarsi in staffa a muro (se non lo è già) e probabilmente anche ruotare. Quindi definisco un nuovo 
+      // se un nodo ha un solo vicino, deve trasformarsi in staffa a muro (se non lo Ã¨ giÃ ) e probabilmente anche ruotare. Quindi definisco un nuovo 
       // tipo di staffaggio
       
       for(let i=0;i<lista_nodi.length;i++)
@@ -5072,6 +5664,58 @@ if(etk=='P2') return 'D';
 return null;
 }
 
+
+sistema_nodo_geometric(nodoIN)
+{
+ let nodo = this.cloneMyObj(nodoIN);
+
+ switch(nodo.tipo)
+      {
+          case "nodo esterno-muro":
+              let gain_a_muro = 0; 
+              if(nodo.posType=='TL') 
+                  {
+                      nodo.geometric[0].start_profiles = [this.cost.nodo_esterno*gain_a_muro, this.cost.start_nodo_esterno];
+                      nodo.geometric[1].start_profiles = [this.cost.start_nodo_esterno, 0];
+                      nodo.geometric[2].start_profiles = [0, this.cost.start_nodo_esterno];
+                      nodo.geometric[3].start_profiles = [this.cost.start_nodo_esterno, this.cost.nodo_esterno*gain_a_muro];
+
+
+                      nodo.rotation       = 0;
+                  }
+      
+              if(nodo.posType=='TR') 
+                  {
+                      nodo.geometric[0].start_profiles = [0, this.cost.start_nodo_esterno];
+                      nodo.geometric[1].start_profiles = [-this.cost.nodo_esterno+this.cost.start_nodo_esterno, 0];
+                      nodo.geometric[2].start_profiles = [-this.cost.nodo_esterno*gain_a_muro, this.cost.start_nodo_esterno];
+                      nodo.geometric[3].start_profiles = [-this.cost.nodo_esterno+this.cost.start_nodo_esterno, this.cost.nodo_esterno*gain_a_muro];
+                      nodo.rotation       = 90;
+                  } 
+              
+              if(nodo.posType=='BL') 
+                  {
+                      nodo.geometric[0].start_profiles = [this.cost.nodo_esterno*gain_a_muro, -this.cost.nodo_esterno+this.cost.start_nodo_esterno];
+                      nodo.geometric[1].start_profiles = [this.cost.start_nodo_esterno, -this.cost.nodo_esterno*gain_a_muro];
+                      nodo.geometric[2].start_profiles = [0, -this.cost.nodo_esterno+this.cost.start_nodo_esterno];
+                      nodo.geometric[3].start_profiles = [this.cost.start_nodo_esterno, 0];
+                      nodo.rotation       = 270;
+                  }
+              
+              if(nodo.posType=='BR')  
+                  {
+                      nodo.geometric[0].start_profiles = [0, -this.cost.nodo_esterno+this.cost.start_nodo_esterno];
+                      nodo.geometric[1].start_profiles = [-this.cost.nodo_esterno+this.cost.start_nodo_esterno, -this.cost.nodo_esterno*gain_a_muro];
+                      nodo.geometric[2].start_profiles = [-this.cost.nodo_esterno*gain_a_muro, -this.cost.nodo_esterno+this.cost.start_nodo_esterno];
+                      nodo.geometric[3].start_profiles = [-this.cost.nodo_esterno+this.cost.start_nodo_esterno, 0];
+                      nodo.rotation       = 180;
+                  } 
+          break;
+      }
+
+return this.cloneMyObj(nodo);
+}
+
 addNode(lista, indice)
 {
 let lista_nodi  = this.cloneMyObj(lista);
@@ -5119,6 +5763,7 @@ if(this.getInfoVicini(lista_nodi[i].vicini).hor>0)
           else
             {
                lista_nodi[index].tipo    = 'nodo esterno-muro'; //'nodo esterno+fissov';
+               lista_nodi[index]         = this.cloneMyObj(this.sistema_nodo_geometric(lista_nodi[index]));
             }                            
         }     
     }
@@ -5318,7 +5963,65 @@ svgNodoESTERNO(nodo){
       console.log(nodo.geometric);
   }
 
+  /////////////////////////////////////
+  let centro = {x:0, y:0};    
+  switch (nodo.posType) {
+      case 'TL':
+          centro.x = parseFloat(this.cost.piastra_nodo/2);
+          centro.y = parseFloat(this.cost.piastra_nodo/2);
+          break;
+
+      case 'TR':
+          centro.x = -parseFloat(this.cost.piastra_nodo/2);
+          centro.y = parseFloat(this.cost.piastra_nodo/2);
+          break;
+
+      case 'BL':
+          centro.x = parseFloat(this.cost.piastra_nodo/2);
+          centro.y = -parseFloat(this.cost.piastra_nodo/2);
+          break;    
+      
+      case 'BR':
+          centro.x = -parseFloat(this.cost.piastra_nodo/2);
+          centro.y = -parseFloat(this.cost.piastra_nodo/2);
+          break;    
   
+      default:
+          break;
+  }
+
+  let font_size = parseFloat(this.cost.piastra_nodo * 0.51);
+  let padding_x = font_size * 0.2; // Spaziatura orizzontale
+  let padding_y = font_size * 0.1; // Spaziatura verticale
+  let text_content = this.costruisciStr(nodo.etk);
+
+  // 1. Calcolo del Raggio del Cerchio
+  // Il raggio deve essere sufficientemente grande da contenere il testo
+  // con un po' di margine (padding).
+  // Stima: 0.6 caratteri * font_size per la larghezza media; dividiamo per 2 per avere il raggio.
+  let estimated_text_length = text_content.length * font_size * 0.6; 
+  let radius_padding = font_size * 0.2; // Aggiungi padding extra
+  let radius = Math.max(font_size, estimated_text_length / 2) + radius_padding;
+
+  // I valori per il centro del cerchio (cx, cy) saranno gli stessi del testo (x, y)
+  let center_x = parseFloat(centro.x);
+  let center_y = parseFloat(centro.y);
+
+  // --- 1. Aggiungi il Cerchio (Sfondo e Bordo) ---
+  // Note:
+  // - fill="gray" con fill-opacity="0.2" per lo sfondo grigio semi-trasparente.
+  // - stroke="white" con stroke-width="2" e stroke-opacity="1.0" (100% opacitÃ ) per il bordo bianco.
+  sDis += '<circle cx="' + center_x + '" cy="' + center_y +
+          '" r="' + radius +
+          '" fill="none" fill-opacity="0.2"' + 
+          ' stroke="white" stroke-width="2" stroke-opacity="1.0"/>';
+
+  // --- 2. Aggiungi il Testo (in primo piano) ---
+  sDis += '<text font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="' +
+          parseFloat(font_size) + 'px" x="' + center_x + '" y="' + center_y +
+          '" fill="black" >' + text_content + '</text>';        
+
+/////////////////////////////////////
  
   return sDis;
 }
@@ -5368,11 +6071,48 @@ svgNodoGAMBA(nodo){
           break;
   }
   
-
+  /*
   let font_size = parseFloat(this.cost.piastra_nodo*0.9);    
   sDis += '<text font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+
            parseFloat(font_size)+'px" x="'+parseFloat(centro.x)+'" y="'+parseFloat(centro.y)+
            '" fill="orange" stroke="black">'+this.costruisciStr(nodo.etk)+'</text>'; 
+  */
+
+        
+  let font_size = parseFloat(this.cost.piastra_nodo * 0.9);
+  let padding_x = font_size * 0.2; // Spaziatura orizzontale
+  let padding_y = font_size * 0.1; // Spaziatura verticale
+  let text_content = this.costruisciStr(nodo.etk);
+
+
+
+// 1. Calcolo del Raggio del Cerchio
+// Il raggio deve essere sufficientemente grande da contenere il testo
+// con un po' di margine (padding).
+// Stima: 0.6 caratteri * font_size per la larghezza media; dividiamo per 2 per avere il raggio.
+let estimated_text_length = text_content.length * font_size * 0.6; 
+let radius_padding = font_size * 0.0; // Aggiungi padding extra
+let radius = Math.max(font_size, estimated_text_length / 2) + radius_padding;
+
+// I valori per il centro del cerchio (cx, cy) saranno gli stessi del testo (x, y)
+let center_x = parseFloat(centro.x);
+let center_y = parseFloat(centro.y);
+
+// --- 1. Aggiungi il Cerchio (Sfondo e Bordo) ---
+// Note:
+// - fill="gray" con fill-opacity="0.2" per lo sfondo grigio semi-trasparente.
+// - stroke="white" con stroke-width="2" e stroke-opacity="1.0" (100% opacitÃ ) per il bordo bianco.
+sDis += '<circle cx="' + center_x + '" cy="' + center_y +
+      '" r="' + radius +
+      '" fill="gray" fill-opacity="0.2"' + 
+      ' stroke="white" stroke-width="2" stroke-opacity="1.0"/>';
+
+// --- 2. Aggiungi il Testo (in primo piano) ---
+sDis += '<text font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="' +
+      parseFloat(font_size) + 'px" x="' + center_x + '" y="' + center_y +
+      '" fill="orange" stroke="black">' + text_content + '</text>';        
+
+
 
   return sDis;
 }
@@ -5630,6 +6370,68 @@ svgNodoSEMPLICE(nodo){
           }    
   }
 
+/////////////////////////////////////
+  let centro = {x:0, y:0};    
+  switch (nodo.posType) {
+      case 'TL':
+          centro.x = parseFloat(this.cost.piastra_nodo/2);
+          centro.y = parseFloat(this.cost.piastra_nodo/2);
+          break;
+
+      case 'TR':
+          centro.x = -parseFloat(this.cost.piastra_nodo/2);
+          centro.y = parseFloat(this.cost.piastra_nodo/2);
+          break;
+
+      case 'BL':
+          centro.x = parseFloat(this.cost.piastra_nodo/2);
+          centro.y = -parseFloat(this.cost.piastra_nodo/2);
+          break;    
+      
+      case 'BR':
+          centro.x = -parseFloat(this.cost.piastra_nodo/2);
+          centro.y = -parseFloat(this.cost.piastra_nodo/2);
+          break;    
+  
+      default:
+          break;
+  }
+
+  let font_size = parseFloat(this.cost.piastra_nodo * 0.51);
+  let padding_x = font_size * 0.2; // Spaziatura orizzontale
+  let padding_y = font_size * 0.1; // Spaziatura verticale
+  let text_content = this.costruisciStr(nodo.etk);
+
+  // 1. Calcolo del Raggio del Cerchio
+  // Il raggio deve essere sufficientemente grande da contenere il testo
+  // con un po' di margine (padding).
+  // Stima: 0.6 caratteri * font_size per la larghezza media; dividiamo per 2 per avere il raggio.
+  let estimated_text_length = text_content.length * font_size * 0.6; 
+  let radius_padding = font_size * 0.2; // Aggiungi padding extra
+  let radius = Math.max(font_size, estimated_text_length / 2) + radius_padding;
+
+  // I valori per il centro del cerchio (cx, cy) saranno gli stessi del testo (x, y)
+  let center_x = parseFloat(centro.x);
+  let center_y = parseFloat(centro.y);
+
+  // --- 1. Aggiungi il Cerchio (Sfondo e Bordo) ---
+  // Note:
+  // - fill="gray" con fill-opacity="0.2" per lo sfondo grigio semi-trasparente.
+  // - stroke="white" con stroke-width="2" e stroke-opacity="1.0" (100% opacitÃ ) per il bordo bianco.
+  sDis += '<circle cx="' + center_x + '" cy="' + center_y +
+          '" r="' + radius +
+          '" fill="gray" fill-opacity="0.2"' + 
+          ' stroke="white" stroke-width="2" stroke-opacity="1.0"/>';
+
+  // --- 2. Aggiungi il Testo (in primo piano) ---
+  sDis += '<text font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="' +
+          parseFloat(font_size) + 'px" x="' + center_x + '" y="' + center_y +
+          '" fill="black" >' + text_content + '</text>';        
+
+/////////////////////////////////////
+
+
+
 
 
 
@@ -5858,7 +6660,7 @@ generateColorScale(startColorRgb, endColorRgb, steps) {
       let s = startHsl[1] + (endHsl[1] - startHsl[1]) * ratio;
       let l = startHsl[2] + (endHsl[2] - startHsl[2]) * ratio;
 
-      // Gestione speciale per la tonalità (Hue) quando attraversa 0/360 gradi
+      // Gestione speciale per la tonalitÃ  (Hue) quando attraversa 0/360 gradi
       // Questo evita che la scala faccia il giro lungo del cerchio cromatico
       if (Math.abs(endHsl[0] - startHsl[0]) > 180) {
           if (endHsl[0] > startHsl[0]) {
@@ -6008,14 +6810,32 @@ for(let i=0;i<this.lista_martinetti.length;i++)
 if(this.smOBJ.costing==1) return 1;
 
 
+// inserisco i tappetini sono martinetti
+// sono contenute in:
+// - ElementiPerMartinetti.tappetino[0].pezzi
+// - ElementiPerMartinetti.basi[0].pezzi
+// - ElementiPerMartinetti.basiPremium[0].pezzi
+
+if(parseInt(this.ElementiPerMartinetti.basi[0].pezzi+this.ElementiPerMartinetti.basiPremium[0].pezzi+this.ElementiPerMartinetti.tappetino[0].pezzi)>0)
+{
+    let pezzi = parseInt(this.ElementiPerMartinetti.basi[0].pezzi+this.ElementiPerMartinetti.basiPremium[0].pezzi+this.ElementiPerMartinetti.tappetino[0].pezzi);
+    pezzi = Math.ceil(pezzi / this.ElementiPerMartinetti.basi[0].scatola);
+    pezzi *=  this.ElementiPerMartinetti.basi[0].scatola;
+    this.insert4BOM({name:this.ElementiPerMartinetti.basi[0].etk, n: pezzi,   gruppo:'MRT', lunghezza:0, codifica:'MRT'}); 
+}
+
+
+////////////////////////////////////////////////////////////////////////////
 // inserisco basi e prolunghe in distinta
-for(let i=0; i<this.ElementiPerMartinetti.basi.length;i++)
+
+// non considero T2, quindi parto sempre da 1
+for(let i=1; i<this.ElementiPerMartinetti.basi.length;i++)
 {
    let pezzi =  Math.floor(this.ElementiPerMartinetti.basi[i].pezzi/ this.ElementiPerMartinetti.basi[i].scatola);
    pezzi += ( this.ElementiPerMartinetti.basi[i].pezzi% this.ElementiPerMartinetti.basi[i].scatola>0)?1:0;
    pezzi *=  this.ElementiPerMartinetti.basi[i].scatola;
    //console.log(this.ElementiPerMartinetti.basi[i].etk, pezzi);
-   this.insert4BOM({name:this.ElementiPerMartinetti.basi[i].etk, n: pezzi,   gruppo:'ALL', lunghezza:0, codifica:'ALL'});
+   this.insert4BOM({name:this.ElementiPerMartinetti.basi[i].etk, n: pezzi,   gruppo:'MRT', lunghezza:0, codifica:'MRT'});
 }
 
 for(let i=0; i<this.ElementiPerMartinetti.prolunghe.length;i++)
@@ -6024,16 +6844,17 @@ for(let i=0; i<this.ElementiPerMartinetti.prolunghe.length;i++)
    pezzi += ( this.ElementiPerMartinetti.prolunghe[i].pezzi% this.ElementiPerMartinetti.prolunghe[i].scatola>0)?1:0;
    pezzi *=  this.ElementiPerMartinetti.prolunghe[i].scatola;
    //console.log(this.ElementiPerMartinetti.prolunghe[i].etk, pezzi);
-   this.insert4BOM({name:this.ElementiPerMartinetti.prolunghe[i].etk, n: pezzi,   gruppo:'ALL', lunghezza:0, codifica:'ALL'});
+   this.insert4BOM({name:this.ElementiPerMartinetti.prolunghe[i].etk, n: pezzi,   gruppo:'MRT', lunghezza:0, codifica:'MRT'});
 }
 
-for(let i=0; i<this.ElementiPerMartinetti.basiPremium.length;i++)
+// non considero T2, quindi parto sempre da 1  
+for(let i=1; i<this.ElementiPerMartinetti.basiPremium.length;i++)
 {
    let pezzi =  Math.floor(this.ElementiPerMartinetti.basiPremium[i].pezzi/ this.ElementiPerMartinetti.basiPremium[i].scatola);
    pezzi += ( this.ElementiPerMartinetti.basiPremium[i].pezzi% this.ElementiPerMartinetti.basiPremium[i].scatola>0)?1:0;
    pezzi *=  this.ElementiPerMartinetti.basiPremium[i].scatola;
    //console.log(this.ElementiPerMartinetti.basi[i].etk, pezzi);
-   this.insert4BOM({name:this.ElementiPerMartinetti.basiPremium[i].etk, n: pezzi,   gruppo:'ALL', lunghezza:0, codifica:'ALL'});
+   this.insert4BOM({name:this.ElementiPerMartinetti.basiPremium[i].etk, n: pezzi,   gruppo:'MRT', lunghezza:0, codifica:'MRT'});
 }
 
 for(let i=0; i<this.ElementiPerMartinetti.prolunghePremium.length;i++)
@@ -6042,7 +6863,7 @@ for(let i=0; i<this.ElementiPerMartinetti.prolunghePremium.length;i++)
    pezzi += ( this.ElementiPerMartinetti.prolunghePremium[i].pezzi% this.ElementiPerMartinetti.prolunghePremium[i].scatola>0)?1:0;
    pezzi *=  this.ElementiPerMartinetti.prolunghePremium[i].scatola;
    //console.log(this.ElementiPerMartinetti.prolunghe[i].etk, pezzi);
-   this.insert4BOM({name:this.ElementiPerMartinetti.prolunghePremium[i].etk, n: pezzi,   gruppo:'ALL', lunghezza:0, codifica:'ALL'});
+   this.insert4BOM({name:this.ElementiPerMartinetti.prolunghePremium[i].etk, n: pezzi,   gruppo:'MRT', lunghezza:0, codifica:'MRT'});
 }
 
 
@@ -6053,7 +6874,7 @@ for(let i=0; i<this.ElementiPerMartinetti.antirumore.length;i++)
    pezzi += ( this.ElementiPerMartinetti.antirumore[i].pezzi% this.ElementiPerMartinetti.antirumore[i].scatola>0)?1:0;
    pezzi *=  this.ElementiPerMartinetti.antirumore[i].scatola;
    //console.log(this.ElementiPerMartinetti.prolunghe[i].etk, pezzi);
-   this.insert4BOM({name:this.ElementiPerMartinetti.antirumore[i].etk, n: pezzi,   gruppo:'ALL', lunghezza:0, codifica:'ALL'});
+   this.insert4BOM({name:this.ElementiPerMartinetti.antirumore[i].etk, n: pezzi,   gruppo:'MRT', lunghezza:0, codifica:'MRT'});
 }
 
 
@@ -6318,6 +7139,10 @@ let posizione = {x:0, y:0};
 
 let new_etk   = this.transcodificaETK(link);
 
+if(settings.vedi_tipo_profilo) new_etk += ', ' + link.tipoProfilone;
+
+
+
 let sDis = '';
 let array_punti     = [0, 1.3301, 1.8301, 2.0802, 2.1701, 2.5900, 2.6800, 11.7184, 11.8085, 12.2286, 12.3186, 12.5687, 14.5993, 17.2401, 17.3901];
 let colore_profilo  = 'brown';
@@ -6385,7 +7210,7 @@ let offset_per_ingombri = {x:0, y:0, z:0};
 
 
 let limite_etichette = parseFloat(9/this.grafica.scala);
-
+if(settings.vedi_tipo_profilo) limite_etichette = parseFloat(15/this.grafica.scala);
 
 
 if(dir=='hor')
@@ -6459,7 +7284,7 @@ if(dir=='hor')
                          
                          
           ///////////////////////////////////////////////////////////////// 
-          // il punto finale deve essere sempre quello più verso il centro
+          // il punto finale deve essere sempre quello piÃ¹ verso il centro
           let p_centro = {x:parseFloat(this.smOBJ.dimensioni.nominali.larghezza/2),
                           y:parseFloat(this.smOBJ.dimensioni.nominali.sporgenza/2)};
 
@@ -6479,7 +7304,7 @@ if(dir=='hor')
                   '" x2="'+parseFloat(p_stop.x)+
                   '" style="'+colore_linea_f+'" />';    
                   
-          sDis += '<circle r="'+parseFloat(3*font_size)+'" cx="'+p_stop.x+'" cy="'+p_stop.y+'" fill="orange" stroke="white" stroke-width="3" />;'        
+          sDis += '<circle r="'+parseFloat(5*font_size)+'" cx="'+p_stop.x+'" cy="'+p_stop.y+'" fill="orange" stroke="white" stroke-width="3" />;'        
           
           sDis += '<text filter="url(#solid_'+colore_profilo+')" font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+
                   parseFloat(font_size)+'px" x="'+parseFloat(p_stop.x)+
@@ -6497,12 +7322,23 @@ if(dir=='hor')
                                   parseFloat(1.2*font_size)+'px" x="'+parseFloat(p_stop.x)+
                                   '" y="'+parseFloat(p_stop.y+spostamento_etk)+
                                   '" fill="blue">'+etk_lunghezza+'</text>';
-              }                
+              }
+
+          if(settings.vedi_tipo_profilo && link.rifModulo!=='' )
+              {
+                  sDis += '<text id="xL.'+new_etk+'" font-weight="bold" font-family="monospace" text-anchor="middle" alignment-baseline="middle" font-size="'+
+                                  parseFloat(1.2*font_size)+'px" x="'+parseFloat(p_stop.x)+
+                                  '" y="'+parseFloat(p_stop.y-1.51*spostamento_etk)+
+                                  '" fill="red">['+link.rifModulo+']</text>';
+              }                    
 
 
       }
       else
       {
+          /*
+          if(settings.vedi_tipo_profilo && link.rifModulo!=='') new_etk = '['+link.rifModulo+'] '+new_etk;
+
           sDis += '<g transform="translate('+parseFloat(link.lunghezza/2+offset_per_ingombri.x)+','
                                             +parseFloat((array_punti[array_punti.length-1]+array_punti[0])/2+offset_per_ingombri.y)+')">';
 
@@ -6517,8 +7353,73 @@ if(dir=='hor')
           sDis += '</g>';
           if(settings.vedi_misure)
               sDis += '<text id="vL.'+new_etk+'" font-weight="bold" font-family="monospace" text-anchor="middle" alignment-baseline="middle" font-size="'+
-                  parseFloat(1.2*font_size)+'px" x="0" y="'+parseFloat(spostamento_etk)+'" fill="blue">'+etk_lunghezza+'</text>';
-          ;
+                       parseFloat(1.2*font_size)+'px" x="0" y="'+parseFloat(spostamento_etk)+'" fill="blue">'+etk_lunghezza+'</text>';
+          
+          sDis += '</g>';
+         */
+        
+          // Estraiamo il testo tra parentesi quadre se la condizione Ã¨ soddisfatta
+          let profile_tag = '';
+          if(settings.vedi_tipo_profilo && link.rifModulo !== '') {
+              profile_tag = '[' + link.rifModulo + ']'; // La parte che sarÃ  rossa
+              new_etk = profile_tag + ' ' + new_etk;
+              new_etk = new_etk.substring(profile_tag.length); // La parte rimanente (il resto del testo)
+          }
+
+          sDis += '<g transform="translate('+parseFloat(link.lunghezza/2+offset_per_ingombri.x)+','
+                  +parseFloat((array_punti[array_punti.length-1]+array_punti[0])/2+offset_per_ingombri.y)+')">';
+
+          sDis += '<g>';
+
+          if(settings.vedi_etichette)
+          {
+              // Calcoliamo la larghezza del testo rosso per posizionare il secondo testo
+              // Nota: in un ambiente reale SVG, dovresti usare getBBox() o misurare il testo
+              // Questo Ã¨ un placeholder concettuale per mostrare come separarli.
+              // Per semplicitÃ , li mettiamo uno accanto all'altro, allineati al centro.
+
+              let text_x = 0; // Posizione X iniziale
+
+              // 1. Aggiungiamo la prima parte (il Tag Profilo in ROSSO)
+              // Se c'Ã¨ un tag profilo, lo aggiungiamo. Usiamo un anchor 'end' per allinearlo.
+              if (profile_tag) {
+                  // Se c'Ã¨ un tag, usiamo due elementi <text> per colorare diversamente.
+                  // Li posizioniamo in un <tspan> o li allineiamo a mano.
+                  // Per l'allineamento centrale, usiamo <tspan> o li separiamo.
+
+                  // Usiamo un singolo elemento <text> con <tspan> per un posizionamento piÃ¹ facile al centro (anchor="middle")
+                  sDis += '<text filter="url(#solid_'+colore_profilo+')" font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+parseFloat(font_size)+'px" y="0" x="0" fill="black">';
+                  
+                  // Tag Profilo (Rosso)
+                  sDis += '<tspan fill="red">'+profile_tag+'</tspan>';
+                  
+                  // Testo Rimanente (Nero - utilizza l'ereditarietÃ  di fill="black" dal <text> padre)
+                  sDis += '<tspan>'+new_etk+'</tspan>';
+                  
+                  sDis += '</text>';
+                  
+                  // Duplichiamo per l'effetto ombra (senza filter)
+                  sDis += '<text font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+parseFloat(font_size)+'px" y="0" x="0" fill="black">';
+                  
+                  // Tag Profilo (Rosso)
+                  sDis += '<tspan fill="red">'+profile_tag+'</tspan>';
+                  
+                  // Testo Rimanente (Nero)
+                  sDis += '<tspan>'+new_etk+'</tspan>';
+                  
+                  sDis += '</text>';
+
+              } else {
+                  // Se non c'Ã¨ tag profilo, usiamo l'implementazione originale
+                  sDis += '<text filter="url(#solid_'+colore_profilo+')" font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+parseFloat(font_size)+'px" y="0" x="0" fill="black">'+new_etk+'</text>';
+                  sDis += '<text font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+parseFloat(font_size)+'px" y="0" x="0" fill="black">'+new_etk+'</text>';
+              }
+          }
+          sDis += '</g>';
+          if(settings.vedi_misure)
+              sDis += '<text id="vL.'+new_etk+'" font-weight="bold" font-family="monospace" text-anchor="middle" alignment-baseline="middle" font-size="'+
+                      parseFloat(1.2*font_size)+'px" x="0" y="'+parseFloat(spostamento_etk)+'" fill="blue">'+etk_lunghezza+'</text>';
+
           sDis += '</g>';
       }
           
@@ -6601,7 +7502,7 @@ else
                                  y:parseFloat(link.lunghezza/2+offset_per_ingombri.x)}; 
                                  
                   ///////////////////////////////////////////////////////////////// 
-                  // il punto finale deve essere sempre quello più verso il centro
+                  // il punto finale deve essere sempre quello piÃ¹ verso il centro
                   let p_centro = {x:parseFloat(this.smOBJ.dimensioni.nominali.larghezza/2),
                                   y:parseFloat(this.smOBJ.dimensioni.nominali.sporgenza/2)};
 
@@ -6621,7 +7522,7 @@ else
                               '" x2="'+parseFloat(p_stop.x)+
                               '" style="'+colore_linea_f+'" />';
 
-                  sDis += '<circle r="'+parseFloat(3*font_size)+'" cx="'+p_stop.x+'" cy="'+p_stop.y+'" fill="orange" stroke="white" stroke-width="3" />;'        
+                  sDis += '<circle r="'+parseFloat(5*font_size)+'" cx="'+p_stop.x+'" cy="'+p_stop.y+'" fill="orange" stroke="white" stroke-width="3" />;'        
 
                               
                   sDis += '<text filter="url(#solid_'+colore_profilo+')" font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+
@@ -6640,22 +7541,84 @@ else
                                           parseFloat(1.2*font_size)+'px" x="'+parseFloat(p_stop.x)+
                                           '" y="'+parseFloat(p_stop.y+spostamento_etk)+
                                           '" fill="blue">'+etk_lunghezza+'</text>';
-                      }            
+                      } 
+                      
+                  if(settings.vedi_tipo_profilo && link.rifModulo!=='' )
+                      {
+                          sDis += '<text id="xL.'+new_etk+'" font-weight="bold" font-family="monospace" text-anchor="middle" alignment-baseline="middle" font-size="'+
+                                          parseFloat(1.2*font_size)+'px" x="'+parseFloat(p_stop.x)+
+                                          '" y="'+parseFloat(p_stop.y-1.51*spostamento_etk)+
+                                          '" fill="red">['+link.rifModulo+']</text>';
+                      }      
                   
               }
           else
           {
+              let profile_tag = '';
+              if(settings.vedi_tipo_profilo && link.rifModulo !== '') {
+                  profile_tag = '[' + link.rifModulo + ']'; // La parte che sarÃ  rossa
+                  new_etk = new_etk.substring(profile_tag.length); // La parte rimanente (il resto del testo)
+              }
+
               sDis += '<g transform="translate('+parseFloat((array_punti[array_punti.length-1]+array_punti[0])/2+offset_per_ingombri.y)+','
                                       +parseFloat(link.lunghezza/2+offset_per_ingombri.x)+')">';
 
               sDis += '<g transform="rotate(90)">';
               sDis += '<g>';
 
+              /*
               if(settings.vedi_etichette)
               {
                   sDis += '<text filter="url(#solid_'+colore_profilo+')" font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+parseFloat(font_size)+'px" y="0" x="0" fill="black">'+new_etk+'</text>';
                   sDis += '<text  font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+parseFloat(font_size)+'px" y="0" x="0" fill="black">'+new_etk+'</text>';
               }
+              */
+             if(settings.vedi_etichette)
+              {
+                  // Calcoliamo la larghezza del testo rosso per posizionare il secondo testo
+                  // Nota: in un ambiente reale SVG, dovresti usare getBBox() o misurare il testo
+                  // Questo Ã¨ un placeholder concettuale per mostrare come separarli.
+                  // Per semplicitÃ , li mettiamo uno accanto all'altro, allineati al centro.
+
+                  let text_x = 0; // Posizione X iniziale
+
+                  // 1. Aggiungiamo la prima parte (il Tag Profilo in ROSSO)
+                  // Se c'Ã¨ un tag profilo, lo aggiungiamo. Usiamo un anchor 'end' per allinearlo.
+                  if (profile_tag) {
+                      // Se c'Ã¨ un tag, usiamo due elementi <text> per colorare diversamente.
+                      // Li posizioniamo in un <tspan> o li allineiamo a mano.
+                      // Per l'allineamento centrale, usiamo <tspan> o li separiamo.
+
+                      // Usiamo un singolo elemento <text> con <tspan> per un posizionamento piÃ¹ facile al centro (anchor="middle")
+                      sDis += '<text filter="url(#solid_'+colore_profilo+')" font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+parseFloat(font_size)+'px" y="0" x="0" fill="black">';
+                      
+                      // Tag Profilo (Rosso)
+                      sDis += '<tspan fill="red">'+profile_tag+'</tspan>';
+                      
+                      // Testo Rimanente (Nero - utilizza l'ereditarietÃ  di fill="black" dal <text> padre)
+                      sDis += '<tspan>'+new_etk+'</tspan>';
+                      
+                      sDis += '</text>';
+                      
+                      // Duplichiamo per l'effetto ombra (senza filter)
+                      sDis += '<text font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+parseFloat(font_size)+'px" y="0" x="0" fill="black">';
+                      
+                      // Tag Profilo (Rosso)
+                      sDis += '<tspan fill="red">'+profile_tag+'</tspan>';
+                      
+                      // Testo Rimanente (Nero)
+                      sDis += '<tspan>'+new_etk+'</tspan>';
+                      
+                      sDis += '</text>';
+
+                  } else {
+                      // Se non c'Ã¨ tag profilo, usiamo l'implementazione originale
+                      sDis += '<text filter="url(#solid_'+colore_profilo+')" font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+parseFloat(font_size)+'px" y="0" x="0" fill="black">'+new_etk+'</text>';
+                      sDis += '<text font-weight="bold" font-family="Verdana, sans-serif" text-anchor="middle" alignment-baseline="middle" font-size="'+parseFloat(font_size)+'px" y="0" x="0" fill="black">'+new_etk+'</text>';
+                  }
+              }    
+
+
               sDis += '</g>';
               if(settings.vedi_misure)
                   sDis += '<text id="vL.'+new_etk+'" font-weight="bold" font-family="monospace" text-anchor="middle" alignment-baseline="middle" font-size="'+
@@ -6693,7 +7656,7 @@ creaPiastrella(posizione, dimensioni){
   out.angles_counter  = {p1:0, p2:0, p3:0, p4:0, stable: false};
   out.enabled         = false;
 
-  // controllo di non averne già creata un'altra nella stessa posizione
+  // controllo di non averne giÃ  creata un'altra nella stessa posizione
   let found = false;
   for(let i=0;i<this.lista_piastrelle.length;i++)
   {
@@ -6741,7 +7704,7 @@ creaDoga(posizione, dimensioni){
   out.angles_counter  = {p1:0, p2:0, p3:0, p4:0, stable: false};
   out.enabled         = false;
 
-  // controllo di non averne già creata un'altra nella stessa posizione
+  // controllo di non averne giÃ  creata un'altra nella stessa posizione
   let found = false;
   for(let i=0;i<this.lista_doghe.length;i++)
   {
@@ -8077,7 +9040,7 @@ for(let i=0;i<this.lista_linkTraNodi.length;i++)
 
 //////////////////////////////////////////////
 
-SVGgenerale(svgName, settings)
+SVGgenerale(svgName, settings, title)
 {
   let sDis = '';
   sDis += '<g id="outer_'+svgName+
@@ -8124,7 +9087,7 @@ SVGgenerale(svgName, settings)
         }
   }
 
-  // disegno giunzioni (visibili quando attivi visibilità profili)
+  // disegno giunzioni (visibili quando attivi visibilitÃ  profili)
   if(settings.vedi_profili)
   {
   for(let i=0;i<this.lista_giunti.length;i++)
@@ -8267,6 +9230,19 @@ SVGgenerale(svgName, settings)
   //if(settings.vedi_powerLines && this.lista_stripLED.length>0)
   //  sDis += this.disegnaPOWERLINES();
 
+  // marker nodi
+  if(settings.vedi_markerNodi)
+  {
+      for(let i=0;i<this.lista_nodi.length;i++)
+          {
+              if(this.lista_nodi[i].enabled) 
+                {
+                  //sDis += this.lista_nodi[i].svg;
+                  //console.log(this.lista_nodi[i].etk);
+                  sDis += this.gen_svgNodo(this.lista_nodi[i]);
+                } 
+          }
+  }
 
   /////////////////////////////////////////////////////////////////////////////////
   
@@ -8305,19 +9281,20 @@ SVGgenerale(svgName, settings)
       { 
         if(settings.vedi_3D_martinetti)
         {
-           sDis = this.disegnaConCornici(svgName, this.disegna3D_martinetti());
+         
+           sDis = this.disegnaConCornici(svgName, this.disegna3D_martinetti(), title);
            this.grafica.lista_SVG.push({tipo:svgName, indice:0,  svg: sDis}); 
         }  
         else
         {
           if(settings.vedi_3D)
           {
-            sDis = this.disegnaConCornici(svgName, this.disegna3D());
+            sDis = this.disegnaConCornici(svgName, this.disegna3D(), title);
             this.grafica.lista_SVG.push({tipo:svgName, indice:0,  svg: sDis}); 
           }  
           else
           {
-            sDis = this.disegnaConCornici(svgName, sDis, '');
+            sDis = this.disegnaConCornici(svgName, sDis, title);
             this.grafica.lista_SVG.push({tipo:svgName, indice:0, svg: sDis}); 
           }
         }  
@@ -8483,7 +9460,7 @@ parseSvgPathDAttribute(dAttribute) {
                   currentY += args[5]; // Punto finale Y (relativo)
               }
               vertices.push({ x: currentX, y: currentY });
-              //console.warn(`Comando SVG Path '${type}' (curva Bezier cubica) semplificato al solo punto finale. La curva non sarà rappresentata fedelmente.`);
+              //console.warn(`Comando SVG Path '${type}' (curva Bezier cubica) semplificato al solo punto finale. La curva non sarÃ  rappresentata fedelmente.`);
               break;
           // Aggiungere qui altri comandi di curva (S, Q, T, A) se necessario, seguendo la stessa logica di estrazione del punto finale.
           case 'S': // Curveto cubico di Bezier liscio assoluto
@@ -8527,7 +9504,7 @@ parseSvgPathDAttribute(dAttribute) {
               break;
           case 'A': // Arco ellittico assoluto (rx ry x-axis-rotation large-arc-flag sweep-flag x y)
           case 'a': // Arco ellittico relativo (rx ry x-axis-rotation large-arc-flag sweep-flag dx dy)
-              // Per gli archi, il punto finale è args[5] e args[6] per assoluto, o args[5] e args[6] per relativo
+              // Per gli archi, il punto finale Ã¨ args[5] e args[6] per assoluto, o args[5] e args[6] per relativo
               if (type === 'A') {
                   currentX = args[5];
                   currentY = args[6];
@@ -8536,7 +9513,7 @@ parseSvgPathDAttribute(dAttribute) {
                   currentY += args[6];
               }
               vertices.push({ x: currentX, y: currentY });
-              //console.warn(`Comando SVG Path '${type}' (arco ellittico) semplificato al solo punto finale. L'arco non sarà rappresentato fedelmente.`);
+              //console.warn(`Comando SVG Path '${type}' (arco ellittico) semplificato al solo punto finale. L'arco non sarÃ  rappresentato fedelmente.`);
               break;
           case 'Z': // Closepath (assoluto o relativo)
           case 'z': // Closepath
@@ -8655,7 +9632,7 @@ let vec = {x:centroid.x - centro_riferimento.x,
            z:centroid.z - centro_riferimento.z};  
 let normal = this.calculateFaceNormal(points);
 
-// se il prodotto scalare tra vec e normal è < 0 devo ordinare al contrario il vettore di punti
+// se il prodotto scalare tra vec e normal Ã¨ < 0 devo ordinare al contrario il vettore di punti
 if(this.dotProduct(vec, normal)<0) 
   {
     points.reverse();
@@ -8693,7 +9670,7 @@ asse.x = asse.x/vertici_sotto.lengt/2;
 asse.y = asse.y/vertici_sotto.lengt/2;
 asse.z = asse.z/vertici_sotto.lengt/2;
 
-// punto interno centrale è dato da centroid + asse
+// punto interno centrale Ã¨ dato da centroid + asse
 centroid.x += asse.x;
 centroid.y += asse.y;
 centroid.z += asse.z;
@@ -9029,7 +10006,8 @@ for(let i=0;i<vertici_sotto_2D.length;i++)
 }
 
 // etichette
- sDis += '<text x="'+ parseFloat(vertici_sopra_2D[1].x) +'" y="'+parseFloat((vertici_sopra_2D[1].y+vertici_sotto_2D[1].y)/2)+'" fill="red" font-size="32" font-weight="bold">'+nodo.etk+'</text>';  
+ sDis += '<circle r="32" cx="'+ parseFloat(vertici_sopra_2D[1].x) +'" cy="'+parseFloat((vertici_sopra_2D[1].y+vertici_sotto_2D[1].y)/2)+'" fill="orange" stroke="white" stroke-width="5" />';
+ sDis += '<text text-anchor="middle" alignment-baseline="middle" x="'+ parseFloat(vertici_sopra_2D[1].x) +'" y="'+parseFloat((vertici_sopra_2D[1].y+vertici_sotto_2D[1].y)/2)+'" fill="black" font-size="32" font-weight="bold">'+nodo.etk+'</text>';  
 return sDis;
 
 }
@@ -10535,7 +11513,7 @@ return out;
 }
 
 
-disegnaConCornici(etichetta, inSVG, titolo)
+disegnaConCorniciOLD(etichetta, inSVG, titolo)
 {
 
 
@@ -10704,8 +11682,135 @@ return sDis;
 
 
 
+disegnaConCornici(label, innerSVG, title) {
+  // --- 1. Configuration and Constants ---
+  // Using constants for "magic numbers" makes the code easier to read and modify.
+  const SVG_WIDTH = 200;
+  const A4_ASPECT_RATIO = 350.8 / 248;
+  const SVG_HEIGHT = SVG_WIDTH * A4_ASPECT_RATIO;
+  const MARGIN = 5;
+  const FONT_SIZE = '2.5px';
+  const STROKE_WIDTH = '0.3';
+  const BORDER_COLOR = '#FF0000'; // Corrected from rgb(2550,0,0)
+
+  // --- 2. Internationalization (i18n) ---
+  // Using an object for translations is cleaner and more scalable than a long if/else chain.
+  const translations = {
+      'Italian': 'Ordine:',
+      'English': 'Order:',
+      'French': 'Commande:',
+      'German': 'Befehl:',
+      'Spanish': 'Orden:',
+      'Dutch': 'Bestellingsnummer:'
+  };
+  // Use optional chaining (?.) for safety and provide a default language.
+  const currentLanguage = this.smOBJ?.lingua || 'English';
+  const orderLabel = translations[currentLanguage] || translations['English'];
+  const titleLabel = title[currentLanguage] || title['English'];
+
+  
+
+  // --- 3. Calculated Values ---
+  // Pre-calculating values avoids repetition and makes the template cleaner.
+  const innerWidth  = SVG_WIDTH - 2 * MARGIN;
+  const innerHeight = SVG_HEIGHT - 2 * MARGIN;
+
+  // --- 4. Data for Title Block ---
+  // Grouping related data makes the code data-driven and easier to extend.
+  const titleBlockRow1 = [
+      { label: orderLabel, value: this.smOBJ?.ordine || '' },
+      { label: 'P1-A1:', value: `${this.smOBJ.dimensioni.nominali?.sporgenza || 0} cm` },
+      { label: 'A1-A2:', value: `${this.smOBJ.dimensioni.nominali?.larghezza || 0} cm` },
+      { label: 'Off.a:', value: `${this.offset?.a || 0} cm` },
+      { label: 'Off.b:', value: `${this.offset?.b || 0} cm` },
+      { label: 'Off.c:', value: `${this.offset?.c || 0} cm` },
+      { label: 'Off.d:', value: `${this.offset?.d || 0} cm` }
+  ];
+
+  const today = new Date();
+  const formattedDate = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
+  const releaseVersion = this.release || 'N/A';
+  
+  // --- 5. Dynamic SVG Generation ---
+  // Helper functions or mapped arrays to generate repetitive SVG elements.
+  const titleBlockRects = titleBlockRow1.slice(1).map((_, index) => {
+      // We create n-1 vertical dividers.
+      const xPos = MARGIN + ((index+2 ) * innerWidth / 8);
+      return `<rect x="${xPos}" y="${MARGIN}" width="0.3" height="${MARGIN}" style="stroke:${BORDER_COLOR};stroke-width:${STROKE_WIDTH}" />`;
+  }).join('\n        ');
+
+  const titleBlockText = titleBlockRow1.map((item, index) => {
+      const labelX = MARGIN * 1.22 + (index > 0 ? (index+1 ) * innerWidth / 8 : 0);
+      const valueX = 10+MARGIN * 1.22 + (index > 0 ? (index+1 ) * innerWidth / 8 : 0);
+      //const valueX = MARGIN * 3.5 + ((index+1) * innerWidth / 8) + (index > 1 ? MARGIN * 0.3 * (index-1) : 0);
+      
+      return `
+          <text x="${labelX}" y="${MARGIN * 1.69}" class="label-text">${item.label}</text>
+          <text x="${valueX}" y="${MARGIN * 1.69}" class="value-text">${item.value}</text>
+      `;
+  }).join('\n        ');
 
 
+
+
+  // --- 6. Final SVG Assembly using Template Literals ---
+  // Template literals (`) allow for clean, multi-line strings and easy variable injection.
+  const svgOutput = `
+<svg id="DECK_${label}" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${SVG_WIDTH} ${SVG_HEIGHT}">
+  <defs>
+      <style>
+          .background   { fill: #FFFFFF; }
+          .frame-border { fill: none; stroke: ${BORDER_COLOR}; stroke-width: ${STROKE_WIDTH}; }
+          .label-text   { font-family: monospace; font-size: ${FONT_SIZE}; fill: red; }
+          .value-text   { font-family: monospace; font-size: ${FONT_SIZE}; fill: black; }
+          .bold-text    { font-family: monospace; font-size: ${FONT_SIZE}; fill: black; font-weight:bold}
+      </style>
+  </defs>
+
+  <!-- 1. Background -->
+  <rect width="${SVG_WIDTH}" height="${SVG_HEIGHT}" class="background" />
+
+  <!-- 2. Main content from parameter -->
+  <g id="main-drawing-content">
+      ${innerSVG}
+  </g>
+
+  <!-- 3. Frame and Title Block -->
+  <g id="frame-and-title-block">
+      <!-- Outer frame -->
+      <rect x="${MARGIN}" y="${MARGIN}" width="${innerWidth}" height="${innerHeight}" class="frame-border" />
+      
+      <!-- Title block horizontal lines -->
+      <rect x="${MARGIN}" y="${MARGIN}" width="${innerWidth}" height="${MARGIN}" class="frame-border" />
+      <rect x="${MARGIN}" y="${MARGIN * 2}" width="${innerWidth}" height="${MARGIN}" class="frame-border" />
+
+      <!-- Title block vertical dividers -->
+      ${titleBlockRects}
+
+      <!-- Title block text content -->
+      ${titleBlockText}
+
+      <!-- Second row of title block -->
+      <text x="${MARGIN * 2}" y="${MARGIN * 2.69}" class="bold-text">${titleLabel.toUpperCase()}</text>
+      <text x="${MARGIN * 30 }" y="${MARGIN * 2.69}" class="label-text">SW:</text>
+      <text x="${MARGIN * 30 + 5}" y="${MARGIN * 2.69}" class="value-text">${releaseVersion} - ${formattedDate}</text>
+  </g>
+  
+  <!-- 4. Logo -->
+  <g id="logo-container">
+   ${this.render_LOGO_pos({ x: SVG_WIDTH - 6 * MARGIN + 2, y: SVG_HEIGHT - 2.51 * MARGIN - 2 }, { w:'', h: 1.5 * MARGIN })}
+  </g>
+</svg>`;
+
+  //console.log(svgOutput);
+  return svgOutput;
+
+
+  /*
+  let dim_logo = {w:'', h:1.5*DeltaCornicetta};
+  sDis += this.render_LOGO_pos({x:sLARGHEZZA-6*DeltaCornicetta+2, y:sALTEZZA-2.51*DeltaCornicetta-2}, dim_logo);
+  */
+}
 
 
 
@@ -11172,7 +12277,7 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
                     '" y2="'+parseFloat(input.dimensione.H+2*input.margine+dim_staffa/2)+'" '+col_staffa+' />';
         }
 
-        if(input.j==0) // è la prima zavorra
+        if(input.j==0) // Ã¨ la prima zavorra
         {
            sDis += '<line x1="0" y1="0" x2="0" y2="'+dim_staffa+'" '+col_staffa+' />';
            sDis += '<line x1="'+parseFloat(input.dimensione.H-2*input.margine)+'" y1="0" x2="'+parseFloat(input.dimensione.H-2*input.margine)+'" y2="'+dim_staffa+'" '+col_staffa+' />';
@@ -11201,7 +12306,7 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
                     '" x2="'+parseFloat(input.dimensione.W+2*input.margine+dim_staffa/2)+'" '+col_staffa+' />';
         }
 
-        if(input.j==0) // è la prima zavorra
+        if(input.j==0) // Ã¨ la prima zavorra
         {
            sDis += '<line y1="0" x1="0" y2="0" x2="'+dim_staffa+'" '+col_staffa+' />';
            sDis += '<line y1="'+parseFloat(input.dimensione.H-2*input.margine)+
@@ -11284,8 +12389,8 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
 
       this.zavorramento.zavorre               = [];
        
-      // se la zavorra non è quadrata, devo scegliere il lato di orientamento più conveniente (quello che, a parità di peso, richiede lunghezza totale minore 
-      // in quanto questa è legata ai profili da aggiungere)
+      // se la zavorra non Ã¨ quadrata, devo scegliere il lato di orientamento piÃ¹ conveniente (quello che, a paritÃ  di peso, richiede lunghezza totale minore 
+      // in quanto questa Ã¨ legata ai profili da aggiungere)
       let misRifZavorra = {W:0, H:0};
       let margineBallast= 1; //
       let maxDimW = parseFloat(n_zavorre/n_strati*(this.smOBJ.optionals.pedana.ballast.W+2*margineBallast)); 
@@ -11303,7 +12408,7 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
       }
 
       // definisco le lunghezze disponibili:
-      // se non c'è addossamento, le dimensioni disponibili sono quelle tra tra i nodi interni.
+      // se non c'Ã¨ addossamento, le dimensioni disponibili sono quelle tra tra i nodi interni.
       // altrimenti mi metto parallalo al lato di addossamento
       let tmp_l_rif_h = parseFloat(0);
       let tmp_l_rif_w = parseFloat(0);
@@ -11400,7 +12505,7 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
       let corsie_w      = true;
 
 
-      // testo la soluzione più conveniente
+      // testo la soluzione piÃ¹ conveniente
       let n_zav_per_row = n_strati*Math.floor(tmp_l_rif_w/(misRifZavorra.W+this.cost.w_profilo_interno));
       let n_zav_row     = Math.ceil(n_zavorre/n_zav_per_row);
       console.log('n_zav_per_row: ', n_zav_per_row);
@@ -11615,7 +12720,7 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
               let tmpLink = this.getMainProfiles(this.linkNodi(cloned_node_start.etk, cloned_node_stop.etk, 'ver', 0, 'interno zavorre'));
               this.lista_linkTraNodi.push(tmpLink); 
 
-              // piazzo già le zavorre
+              // piazzo giÃ  le zavorre
               let spaziatura_h = parseFloat((tmp_l_rif_h-misRifZavorra.H*n_zav_per_col/n_strati)/(n_zav_per_col/n_strati+1));
               //console.log('spaziatura_h: ', spaziatura_h);
               for(let j=0; j<n_zav_per_col/n_strati;j++)
@@ -11739,7 +12844,7 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
               let tmpLink = this.getMainProfiles(this.linkNodi(cloned_node_start.etk, cloned_node_stop.etk, 'hor', 0, 'interno zavorre'));
               this.lista_linkTraNodi.push(tmpLink); 
 
-              // piazzo già le zavorre
+              // piazzo giÃ  le zavorre
               let spaziatura_w = parseFloat((tmp_l_rif_w-misRifZavorra.W*n_zav_per_row/n_strati)/(n_zav_per_row/n_strati));
               console.log('spaziatura_w: ', spaziatura_w);
               for(let j=0; j<n_zav_per_row/n_strati;j++)
@@ -11831,8 +12936,8 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
 
       this.zavorramento.zavorre               = [];
        
-      // se la zavorra non è quadrata, devo scegliere il lato di orientamento più conveniente (quello che, a parità di peso, richiede lunghezza totale minore 
-      // in quanto questa è legata ai profili da aggiungere)
+      // se la zavorra non Ã¨ quadrata, devo scegliere il lato di orientamento piÃ¹ conveniente (quello che, a paritÃ  di peso, richiede lunghezza totale minore 
+      // in quanto questa Ã¨ legata ai profili da aggiungere)
       let misRifZavorra = {W:0, H:0};
       let margineBallast= 1; //
       let maxDimW = parseFloat(n_zavorre/n_strati*(this.smOBJ.optionals.pedana.ballast.W+2*margineBallast)); 
@@ -11850,7 +12955,7 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
       }
 
       // definisco le lunghezze disponibili:
-      // se non c'è addossamento, le dimensioni disponibili sono quelle tra tra i nodi interni.
+      // se non c'Ã¨ addossamento, le dimensioni disponibili sono quelle tra tra i nodi interni.
       // altrimenti mi metto parallalo al lato di addossamento
       let tmp_l_rif_h = parseFloat(0);
       let tmp_l_rif_w = parseFloat(0);
@@ -11947,7 +13052,7 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
       let corsie_w      = true;
 
 
-      // testo la soluzione più conveniente
+      // testo la soluzione piÃ¹ conveniente
       let n_zav_per_row = n_strati*Math.floor(tmp_l_rif_w/(misRifZavorra.W+this.cost.w_profilo_interno));
       let n_zav_row     = Math.ceil(n_zavorre/n_zav_per_row);
       console.log('n_zav_per_row: ', n_zav_per_row);
@@ -12162,7 +13267,7 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
               let tmpLink = this.getMainProfiles(this.linkNodi(cloned_node_start.etk, cloned_node_stop.etk, 'ver', 0, 'interno zavorre'));
               this.lista_linkTraNodi.push(tmpLink); 
 
-              // piazzo già le zavorre
+              // piazzo giÃ  le zavorre
               let spaziatura_h = parseFloat((tmp_l_rif_h-misRifZavorra.H*n_zav_per_col/n_strati)/(n_zav_per_col/n_strati+1));
               //console.log('spaziatura_h: ', spaziatura_h);
               for(let j=0; j<n_zav_per_col/n_strati;j++)
@@ -12286,7 +13391,7 @@ disegnaQUOTAsemplice(lato, pos, lunghezza, testo_quota='')
               let tmpLink = this.getMainProfiles(this.linkNodi(cloned_node_start.etk, cloned_node_stop.etk, 'hor', 0, 'interno zavorre'));
               this.lista_linkTraNodi.push(tmpLink); 
 
-              // piazzo già le zavorre
+              // piazzo giÃ  le zavorre
               let spaziatura_w = parseFloat((tmp_l_rif_w-misRifZavorra.W*n_zav_per_row/n_strati)/(n_zav_per_row/n_strati));
               console.log('spaziatura_w: ', spaziatura_w);
               for(let j=0; j<n_zav_per_row/n_strati;j++)
@@ -12623,98 +13728,76 @@ return out;
 }
 
 
-ControllaSettingLEDRGBPerimetrali()
-{
-let out = {}
-out.lista   = [];
-out.tipo    = '';
-out.potenza = 0;
+ControllaSettingLEDRGBPerimetrali() {
+  // 1. Inizializzazione dell'oggetto di output e variabili di controllo
+  let out = {
+      lista: [],
+      tipo: '', // SarÃ  impostato durante il ciclo
+      potenza: 0
+  };
 
-let l_led_sporgenza = this.smOBJ.dimensioni.nominali.sporgenza;
-let l_led_larghezza = this.smOBJ.dimensioni.nominali.larghezza;
+  // Variabili per il calcolo della potenza
+  const l_led_sporgenza = this.smOBJ.dimensioni.nominali.sporgenza;
+  const l_led_larghezza = this.smOBJ.dimensioni.nominali.larghezza;
 
-let lista = [{etk:'AB', lled:l_led_sporgenza}, {etk:'BC', lled:l_led_larghezza}, {etk:'CD', lled:l_led_sporgenza}, {etk:'AD', lled:l_led_larghezza}];
-let lista_tipo = ['','','RGB', '4000K', '3000K'];
-for(let j=2;j<5;j++)
-{
-  for(let i=0;i<lista.length;i++)
-  {
-    if(this.CheckLINKoptionsNOLOG(lista[i].etk, {strip:j})==1)
-    {
-      out.lista.push(lista[i].etk);
-      out.tipo = lista_tipo[j];
-      out.potenza += 6.8*lista[i].lled/100;
-    }
+  // Mappatura delle opzioni di tipo LED (indice 1 = None)
+  const lista_tipo = ['', '', 'RGB', '4000K', '3000K'];
+
+  // Struttura dati per i lati, che include la chiave di accesso a smOBJ e la lunghezza
+  const lista_lati = [
+      { key: 'ab', etk: 'AB', lled: l_led_sporgenza },
+      { key: 'bc', etk: 'BC', lled: l_led_larghezza },
+      { key: 'cd', etk: 'CD', lled: l_led_sporgenza },
+      { key: 'ad', etk: 'AD', lled: l_led_larghezza }
+  ];
+
+  // Variabile per tracciare il tipo di LED trovato finora
+  let tipo_precedente = null;
+  let is_mixed = false;
+
+  // 2. Ciclo sui lati per controllare lo stato, calcolare la potenza e verificare la coerenza del tipo
+  for (const lato of lista_lati) {
+      const setting_value = this.smOBJ.electronics.side[lato.key]; // 1 = None, 2=RGB, 3=4000K, 4=3000K
+
+      // Controlla se il lato Ã¨ ATTIVO (diverso da 1)
+      if (setting_value !== 1) {
+          out.lista.push(lato.etk);
+
+          // Aggiunge la potenza (Assumendo 6.8W/m, quindi 6.8W/100cm)
+          out.potenza += 6.8 * lato.lled / 100;
+
+          // Determina il tipo di LED per il lato corrente
+          const tipo_corrente = lista_tipo[setting_value];
+
+          // 3. Logica di controllo della coerenza del tipo (Tipo Unico o MISTO)
+          if (tipo_precedente === null) {
+              // Primo lato attivo trovato
+              tipo_precedente = tipo_corrente;
+          } else if (tipo_precedente !== tipo_corrente) {
+              // Trovata una discrepanza tra i tipi attivi
+              is_mixed = true;
+          }
+      }
   }
-}
-return out;
-}
 
-CheckCharsJolly(source)
-{
-return (source =='*'||source =='-1'||source ==-1||typeof(source) === "undefined");
-}
+  // 4. Assegnazione finale del tipo all'oggetto di output
+  if (is_mixed) {
+      out.tipo = 'MISTO';  
+      console.log('Errore: qualcosa non va');
+  } else if (tipo_precedente !== null) {
+      out.tipo = tipo_precedente;
+  }
 
+  //console.log(out);
 
-RLINKoptionsEq(linkS, linkT)
-{
-let linkTstrip = ""+linkT.strip;
-let linkSstrip = ""+linkS.strip;
-
-let linkTspot = ""+linkT.spot;
-let linkSspot = ""+linkS.spot;
-
-let linkTspout = ""+linkT.spout;
-let linkSspout = ""+linkS.spout;
-
-//return angleT.top===angleS.top&&angleT.type===angleS.type&&angleT.opt===angleS.opt;
-return linkTstrip==linkSstrip&&linkTspot==linkSspot&&linkTspout==linkSspout;
-}
-
-MeetLINKoptions(str_link, link_options)  //
-{
-let linkS = {};
-
-switch(str_link)
-{
-  case "AB":
-    linkS =  this.cloneMyObj(iLINK_AB);
-  break;
-  case "BC":
-    linkS =  this.cloneMyObj(iLINK_BC);
-  break;
-  case "CD":
-    linkS =  this.cloneMyObj(iLINK_CD);
-  break;
-  case "AD":
-    linkS =  this.cloneMyObj(iLINK_AD);
-  break;
+  return out;
 }
 
 
-let linkT =  Object.assign({}, link_options);;
-
-// se jolly, forzo l'angolo test a copiare quello sorgente
-if(this.CheckCharsJolly(linkT.strip))   linkT.strip = linkS.strip;
-if(this.CheckCharsJolly(linkT.spot))    linkT.spot  = linkS.spot;
-if(this.CheckCharsJolly(linkT.spout))   linkT.spout = linkS.spout;
 
 
-return this.RLINKoptionsEq(linkS, linkT);
-}
-
-CheckLINKoptionsNOLOG(str_link, obj)
-{
-
-if (typeof(obj.strip) === "undefined") obj.strip  = -1;
-if (typeof(obj.spot)  === "undefined") obj.spot   = -1;
-if (typeof(obj.spout) === "undefined") obj.spout  = -1;
 
 
-let out = false;
-out = this.MeetLINKoptions(str_link, obj);
-return (out)?1:0;
-}
 
 
 
@@ -13047,7 +14130,7 @@ genera_svgCablaggi()
             }
             
 
-            if(cavo_4_teste_RGB==true)
+            if(this.potenza.cavo_4_teste_RGB==true)
             {
               this.USINGComponents('CAVO 4 TESTE RGB TVALL', 1, true);  //
             }
@@ -13133,7 +14216,7 @@ genera_svgCablaggi()
                                         {R:20, angle:45, scala:1},
                                         this.USINGComponents(tmpstr, 1, true).pallinatura);
 
-          xTMP =this.DisegnaCollegamento230VAC_NEW(centralinaTVALL2, dimensioni, {power:240, etk: tmpstr, unionAllowed:true, pref:['D', 'A', 'C', 'B'], inverti_regola:false}, '', {dx:0, dy:1.51}, 0, 0);
+          xTMP =this.DisegnaCollegamento230VAC_NEW(centralinaTVALL2, {power:240, etk: tmpstr, unionAllowed:true, pref:['D', 'A', 'C', 'B'], inverti_regola:false}, '', {dx:0, dy:1.51}, 0, 0);
           lunghezza_cavo_230 += xTMP.lunghezza_cm;
           sDis += xTMP.sDis;
           sDis += centralinaTVALL2.sDis;
@@ -13141,6 +14224,8 @@ genera_svgCablaggi()
           // cavo sincronizzazione
           if(this.smOBJ.control_type.codifica_radio.tipo!==5)
           {
+           let coloreCavo        = "black"; 
+           let spessoreCavo      = 0.69;
 
            let posMedia = {x:parseFloat(pos1.x+pos2.x)/2,
                             y:parseFloat(pos1.y+pos2.y)/2};
@@ -13159,7 +14244,7 @@ genera_svgCablaggi()
 
 
          this.USINGComponents('Cavo 230Vac', 1, true);
-          this.ForzaLunghezzaSuCOMPONENTS_FLAG('Cavo 230Vac', parseInt(lunghezza_cavo_230/10)/10);
+         this.ForzaLunghezzaSuCOMPONENTS_FLAG('Cavo 230Vac', parseInt(lunghezza_cavo_230/10)/10);
        
 
 
@@ -13242,7 +14327,7 @@ genera_svgCablaggi()
                                               contatore_outs_centraline,
                                               centralinaTVALL, centralinaTVALL2).sDis;
               sDis += this.calcolaMigliorPercorso('AB',
-                                              this.contaLEDstripSuLato('BC').lista[1].nodi.stop.nodo.posizione,
+                                              this.contaLEDstripSuLato('AB').lista[1].nodi.stop.nodo.posizione,
                                               'B',
                                               contatore_spostamenti,
                                               contatore_outs_centraline,
@@ -13330,7 +14415,7 @@ let ang230V = tmppow.ang230V;
 
 
 let linea   = 0;
-// cerco se in quest'angolo c'è già un'uscita
+// cerco se in quest'angolo c'Ã¨ giÃ  un'uscita
 let filter = this.POWER_LINE_LIST.filter( el => {return el.ang === ang230V;} );
 ////console.log(filter);
 
@@ -13573,6 +14658,9 @@ return out;
 }
 
 
+calcolaPercorsoCavo(pini, pfin) {
+  return Math.abs(pini.x - pfin.x) + Math.abs(pini.y - pfin.y);
+}
 
 
 calcolaMigliorPercorso(lato,
@@ -13669,8 +14757,8 @@ calcolaMigliorPercorso(lato,
   {
       if(parseFloat(contatore_outs_centraline.centralina_1)<parseInt(ini_counter+4) && parseFloat(contatore_outs_centraline.centralina_2)<parseInt(ini_counter+4))
       {
-          let distanza_cent_1 = calcolaPercorsoCavo(posAngoloAdiacente, centralina_1.uscite[ini_counter+contatore_outs_centraline.centralina_1]);
-          let distanza_cent_2 = calcolaPercorsoCavo(posAngoloAdiacente, centralina_2.uscite[ini_counter+contatore_outs_centraline.centralina_2]);
+          let distanza_cent_1 = this.calcolaPercorsoCavo(posAngoloAdiacente, centralina_1.uscite[ini_counter+contatore_outs_centraline.centralina_1]);
+          let distanza_cent_2 = this.calcolaPercorsoCavo(posAngoloAdiacente, centralina_2.uscite[ini_counter+contatore_outs_centraline.centralina_2]);
 
           if(distanza_cent_1<distanza_cent_2)
           {
@@ -13752,28 +14840,31 @@ calcolaMigliorPercorso(lato,
      lista.antirumore         = [];
      lista.basiPremium        = [];
      lista.prolunghePremium   = [];
+     lista.tappetino          = [];
 
+     lista.tappetino.push({min:0.3, max:0.3, smeup:'111482', etk:'T2',      pezzi: 0, scatola:80});
+       
      lista.antirumore.push({min:0.1, max:0.1, smeup:'111487', etk:'T0',     pezzi: 0, scatola:120});
      lista.antirumore.push({min:0.2, max:0.2, smeup:'111483', etk:'T1',     pezzi: 0, scatola:180});
      
      
      lista.basi.push({min:0.3, max:0.3, smeup:'111482', etk:'T2',     pezzi: 0, scatola:80});
-     lista.basi.push({min:1.1, max:2.1, smeup:'111478', etk:'B1',     pezzi: 0, scatola:30}); // considero tappetino T0 obbligatorio, quindi +0.1
-     lista.basi.push({min:2.0, max:3.8, smeup:'111479', etk:'B2',     pezzi: 0, scatola:30}); // considero tappetino T1 obbligatorio, quindi +0.2
-     lista.basi.push({min:3.7, max:6.2, smeup:'111480', etk:'B3',     pezzi: 0, scatola:30}); // considero tappetino T1 obbligatorio, quindi +0.2
-     lista.basi.push({min:0.0, max:0.1, smeup:'111487', etk:'T0',     pezzi: 0, scatola:120});
-
-     //lista.prolunghe.push({min:0.3, max:0.3, smeup:'111482', etk:'T2', pezzi: 0, scatola:30});
+     lista.basi.push({min:1.4, max:2.4, smeup:'111478', etk:'B1',     pezzi: 0, scatola:30}); // considero tappetino T2 obbligatorio, + T0 antirumore, quindi +0.4
+     lista.basi.push({min:2.3, max:4.1, smeup:'111479', etk:'B2',     pezzi: 0, scatola:30}); // considero tappetino T2 obbligatorio, + T1 antirumore, quindi +0.5
+     lista.basi.push({min:4.0, max:6.5, smeup:'111480', etk:'B3',     pezzi: 0, scatola:30}); // considero tappetino T2 obbligatorio, + T1 antirumore, quindi +0.5
+            
      lista.prolunghe.push({min:2.5, max:2.5, smeup:'111484', etk:'P0', pezzi: 0, scatola:30});
      lista.prolunghe.push({min:5.0, max:5.0, smeup:'111485', etk:'P1', pezzi: 0, scatola:30});
      lista.prolunghe.push({min:10,  max:10,  smeup:'111486', etk:'P2', pezzi: 0, scatola:30}); 
      
+     
+     
      // componenti premium. si possono utilizzare solo su mattonelle
      lista.basiPremium.push({min:0.3,   max:0.3,  smeup:'111482', etk:'T2',     pezzi: 0, scatola:80});
-     lista.basiPremium.push({min:3.7,   max:6.0,  smeup:'111501', etk:'S1',     pezzi: 0, scatola:25}); 
-     lista.basiPremium.push({min:6.0,   max:9.4,  smeup:'111495', etk:'S2',     pezzi: 0, scatola:25}); 
-     lista.basiPremium.push({min:9.4,   max:15.0, smeup:'111496', etk:'S3',     pezzi: 0, scatola:20}); 
-     lista.basiPremium.push({min:15.0,  max:27.0, smeup:'111497', etk:'S4',     pezzi: 0, scatola:15});
+     lista.basiPremium.push({min:4.0,   max:6.3,  smeup:'111501', etk:'S1',     pezzi: 0, scatola:25}); // considero tappetino T2 obbligatorio, quindi +0.3
+     lista.basiPremium.push({min:6.3,   max:9.7,  smeup:'111495', etk:'S2',     pezzi: 0, scatola:25}); // considero tappetino T2 obbligatorio, quindi +0.3
+     lista.basiPremium.push({min:9.7,   max:15.3, smeup:'111496', etk:'S3',     pezzi: 0, scatola:20}); // considero tappetino T2 obbligatorio, quindi +0.3
+     lista.basiPremium.push({min:15.3,  max:27.3, smeup:'111497', etk:'S4',     pezzi: 0, scatola:15}); // considero tappetino T2 obbligatorio, quindi +0.3
 
      lista.prolunghePremium.push({min:12.0, max:12.0, smeup:'111500', etk:'X0', pezzi: 0, scatola:20});   // attenzione: compatibile solo con 111497
 
@@ -13788,27 +14879,33 @@ calcolaMigliorPercorso(lato,
   {
     let num = 0;
     let str = '';
+    //this.ricodificaMartinettoAcronimo(
+    let str1 = '';
     if(premium==false)
     {
       if((input.i!==-1))
       {
         num += parseFloat(this.ElementiPerMartinetti.basi[input.i].max);
         str += this.ElementiPerMartinetti.basi[input.i].etk;
+        str1 += this.ricodificaMartinettoAcronimo(this.ElementiPerMartinetti.basi[input.i].etk);
       }
       if((input.j1!==-1))
       {
         num += parseFloat(this.ElementiPerMartinetti.prolunghe[input.j1].max);
         str += '+' + this.ElementiPerMartinetti.prolunghe[input.j1].etk;
+        str1 += '+' + this.ricodificaMartinettoAcronimo(this.ElementiPerMartinetti.prolunghe[input.j1].etk)
       }
       if((input.j2!==-1))
       {
         num += parseFloat(this.ElementiPerMartinetti.prolunghe[input.j2].max);
         str += '+' + this.ElementiPerMartinetti.prolunghe[input.j2].etk;
+        str1 += '+' + this.ricodificaMartinettoAcronimo(this.ElementiPerMartinetti.prolunghe[input.j2].etk);
       }
       if((input.j3!==-1))
       {
         num += parseFloat(this.ElementiPerMartinetti.prolunghe[input.j3].max);
         str += '+' + this.ElementiPerMartinetti.prolunghe[input.j3].etk;
+        str1 += '+' + this.ricodificaMartinettoAcronimo(this.ElementiPerMartinetti.prolunghe[input.j3].etk);
       }
     }
     else
@@ -13817,11 +14914,13 @@ calcolaMigliorPercorso(lato,
       {
         num += parseFloat(this.ElementiPerMartinetti.basiPremium[input.i].max);
         str += this.ElementiPerMartinetti.basiPremium[input.i].etk;
+        str1 += this.ricodificaMartinettoAcronimo(this.ElementiPerMartinetti.basiPremium[input.i].etk);
       }
       if((input.j1!==-1))
       {
         num += parseFloat(this.ElementiPerMartinetti.prolunghePremium[input.j1].max);
         str += '+' + this.ElementiPerMartinetti.prolunghePremium[input.j1].etk;
+        str1 += '+' +  this.ricodificaMartinettoAcronimo(this.ElementiPerMartinetti.prolunghePremium[input.j1].etk);
       }
     }    
 
@@ -13832,7 +14931,7 @@ calcolaMigliorPercorso(lato,
     //num += (input.j2!==-1)?parseFloat(this.ElementiPerMartinetti.prolunghe[input.j2].max):0;
     //num += (input.j3!==-1)?parseFloat(this.ElementiPerMartinetti.prolunghe[input.j3].max):0;
     
-    return {num:num, str:str};
+    return {num:num, str:str, str1:str1};
   }
 
 
@@ -13865,7 +14964,7 @@ svgMartinettoInLegenda(posizione, indice)
     sDis += '<text font-weight="bold" font-family="Verdana, sans-serif"  font-size="'+   //text-anchor="middle" alignment-baseline="middle"
                   parseFloat(font_size)+'px" x="'+parseFloat(3*mis_rif)+
                   '" y="'+parseFloat(mis_rif)+
-                  '" fill="black"> &#8680; &nbsp;'+this.codificaElementiMartinetti[indice].str+'</text>';                  
+                  '" fill="black"> &#8680; &nbsp;'+this.codificaElementiMartinetti[indice].str1+'</text>';                  
 
     sDis += '</g>';
   }
@@ -13890,10 +14989,10 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
     sDis += '<text font-weight="normal" font-family="Verdana, sans-serif"  font-size="'+   //text-anchor="middle" alignment-baseline="middle"
                       parseFloat(font_size)+'px" x="'+parseFloat(0)+
                       '" y="'+parseFloat(5)+
-                      '" fill="black">'+lista[indice].etk+'</text>';
+                      '" fill="black">'+this.ricodificaMartinettoAcronimo(lista[indice].etk)+'</text>';
 
     sDis += '<text font-weight="bold" font-family="Verdana, sans-serif"  font-size="'+   //text-anchor="middle" alignment-baseline="middle"
-                  parseFloat(font_size)+'px" x="'+parseFloat(26)+
+                  parseFloat(font_size)+'px" x="'+parseFloat(31)+
                   '" y="'+parseFloat(5)+
                   '" fill="black"> &#8680; &nbsp;'+lista[indice].pezzi+' pcs</text>';                  
 
@@ -13911,7 +15010,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
   {
 
     let n = this.codificaElementiMartinetti.length;
-    let max_col   = 4;
+    let max_col   = 3;
     let n_col     = (n>max_col)?max_col:n;
     let n_row     = Math.ceil(n/n_col);
     let h_row     = 6/this.grafica.scala;
@@ -13921,7 +15020,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
 
 
     let offset= {x:20/this.grafica.scala, y:10/this.grafica.scala};
-    let h     = parseFloat(n_row*h_row);
+    let h     = parseFloat(n_row*h_row*1.1);
 
     let sDis = '';
     let start = {x:this.grafica.piano.vertici.vA1.x-offset.x,
@@ -13979,13 +15078,13 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
     //console.log(this.cloneMyObj(lista));
   
     n         = lista.length; 
-    max_col   = 4;
+    max_col   = 3;
     n_col     = (n>max_col)?max_col:n;
     n_row     = Math.ceil(n/n_col);
     h_row     = 6/this.grafica.scala;
    
     offset= {x:20/this.grafica.scala, y:10/this.grafica.scala};
-    h     = parseFloat(n_row*h_row);
+    h     = parseFloat(n_row*h_row*1.2);
 
     
     start = {x:this.grafica.piano.vertici.vA1.x-offset.x,
@@ -14060,7 +15159,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
                       {
                           if(altezza<=parseFloat(tmp_base[i].max+tmp_prol[j1].min))
                           {
-                            // altezza compresa nell'intervallo, è una soluzione
+                            // altezza compresa nell'intervallo, Ã¨ una soluzione
                             if(ottimo.n_pezzi>2 || !ottimo.found)
                               {
                                 ottimo.errore    = 0;
@@ -14081,7 +15180,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
                                 {
                                     if(altezza<=parseFloat(tmp_base[i].max+tmp_prol[j1].min+tmp_prol[j2].min))
                                       {
-                                        // altezza compresa nell'intervallo, è una soluzione
+                                        // altezza compresa nell'intervallo, Ã¨ una soluzione
                                         if(ottimo.n_pezzi>3 || !ottimo.found)
                                           {
                                             ottimo.errore    = 0;
@@ -14102,7 +15201,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
                                               {
                                                   if(altezza<=parseFloat(tmp_base[i].max+tmp_prol[j1].min+tmp_prol[j2].min+tmp_prol[j3].min))
                                                     {
-                                                      // altezza compresa nell'intervallo, è una soluzione
+                                                      // altezza compresa nell'intervallo, Ã¨ una soluzione
                                                       if(ottimo.n_pezzi>4 || !ottimo.found)
                                                         {
                                                           ottimo.errore    = 0;
@@ -14122,7 +15221,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
                                               }
                                               else
                                               {
-                                                // questa prolunga non va bene perché sforo come altezza
+                                                // questa prolunga non va bene perchÃ© sforo come altezza
                                               }
                                             } 
 
@@ -14130,20 +15229,20 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
                                 }
                                 else
                                 {
-                                  // questa prolunga non va bene perché sforo come altezza
+                                  // questa prolunga non va bene perchÃ© sforo come altezza
                                 }
                               } 
                           }
                       }
                       else
                       {
-                        // questa prolunga non va bene perché sforo come altezza
+                        // questa prolunga non va bene perchÃ© sforo come altezza
                       }
                     }
                 }
                 else
                 {
-                  // altezza compresa nell'intervallo del martinetto base ===> è una soluzione
+                  // altezza compresa nell'intervallo del martinetto base ===> Ã¨ una soluzione
                   if(ottimo.n_pezzi>1 || !ottimo.found)
                   {
                     ottimo.errore    = 0;
@@ -14171,7 +15270,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
                 if(altezza>tmp_basePremium[i].max)
                 {
                     // non basta l'elemento base, devo usare le prolunghe
-                    // ma è compatibile solamente con la versione maggiore delle base
+                    // ma Ã¨ compatibile solamente con la versione maggiore delle base
                     if(tmp_basePremium[i].etk=='S4')
                     {
                       for(let j1=0;j1<tmp_prolPremium.length;j1++)
@@ -14180,7 +15279,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
                         {
                             if(altezza<=parseFloat(tmp_basePremium[i].max+tmp_prolPremium[j1].min))
                             {
-                              // altezza compresa nell'intervallo, è una soluzione
+                              // altezza compresa nell'intervallo, Ã¨ una soluzione
                               if(ottimo.n_pezzi>2 || !ottimo.found)
                                 {
                                   ottimo.errore    = 0;
@@ -14199,7 +15298,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
                         }
                         else
                         {
-                          // questa prolunga non va bene perché sforo come altezza
+                          // questa prolunga non va bene perchÃ© sforo come altezza
                         }
                       }
                     }
@@ -14210,7 +15309,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
                 }
                 else
                 {
-                  // altezza compresa nell'intervallo del martinetto base ===> è una soluzione
+                  // altezza compresa nell'intervallo del martinetto base ===> Ã¨ una soluzione
                   if(ottimo.n_pezzi>1 || !ottimo.found)
                   {
                     ottimo.errore    = 0;
@@ -14244,8 +15343,15 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
           if(ottimo.i!==-1)
             {
               this.ElementiPerMartinetti.basi[ottimo.i].pezzi++;
+
+              // B1 -> richiede anche T0
               if(ottimo.i==1)              this.ElementiPerMartinetti.antirumore[0].pezzi++;  
+              
+              // B2, B3 -> richiedono anche T1
               if(ottimo.i==2||ottimo.i==3) this.ElementiPerMartinetti.antirumore[1].pezzi++;  
+
+              // tappetino sotto martinetto, c'Ã¨ sempre tranne quando la base Ã¨ gia T2
+              if(ottimo.i!==0) this.ElementiPerMartinetti.tappetino[0].pezzi++;
             }   
 
           if(ottimo.j1!==-1)  this.ElementiPerMartinetti.prolunghe[ottimo.j1].pezzi++;
@@ -14267,7 +15373,9 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
        {
           if(ottimo.i!==-1)
             {
-              this.ElementiPerMartinetti.basiPremium[ottimo.i].pezzi++;            
+              this.ElementiPerMartinetti.basiPremium[ottimo.i].pezzi++;
+              // tappetino sotto martinetto, c'Ã¨ sempre tranne quando la base Ã¨ gia T2
+              if(ottimo.i!==0) this.ElementiPerMartinetti.tappetino[0].pezzi++;            
             }   
 
           if(ottimo.j1!==-1)  this.ElementiPerMartinetti.prolunghePremium[ottimo.j1].pezzi++;
@@ -14290,14 +15398,71 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
      return this.cloneMyObj(this.codificaMartinetto(ottimo, premium));
   }
 
+  
+  caricaElettronicaSuBOM()
+  {
+     
+    let title = {
+                'Italian': 'Vista complessiva',
+                'English': 'Overall view',
+                'French': 'Vue d\'ensemble',
+                'German': 'Ãœberblick',
+                'Spanish': 'Vista general',
+                'Dutch': 'Algemeen overzicht'
+            };
+
+      let settings = {
+              vedi_ingombri:      false,                
+              vedi_markerNodi:    false,
+              vedi_profili:       false,
+              vedi_etichette:     false,
+              vedi_misure:        false,
+              carica_coverZones:  false,
+              vedi_piastreComp:   false,
+              vedi_gambe:         false,
+              vedi_zavorre:       false,
+              vedi_quoteEsterne:  false,
+              vedi_coverZones:    false,
+              piazza_martinetti:  false,
+              vedi_martinetti:    false,
+              vedi_ricoprimento:  false,
+              vedi_magatelli:     false,
+              vedi_vetrate:       false,
+              vedi_lattoneria:    false,
+              vedi_ledStrip:      true,
+              vedi_cablaggio:     true,
+              vedi_powerLines:    false,
+              vedi_componenti_elettronici: false,
+              vedi_3D:            false,
+              vedi_3D_martinetti: false,
+              vedi_tipo_profilo:  false             
+                  };
+      if(this.lista_stripLED.length>0)
+         this.SVGgenerale('5x', settings, title);
+
+      this.grafica.lista_SVG = [];
+      
+      this.caricaCompElettronicaSuBOM();
+      
+      //this.caricaComponentsFlag();
+      this.POWER_LINE_LIST = [];
+
+  }
 
 
 
   preparaListaSVG(){
+      let title = {
+                'Italian': 'Vista complessiva',
+                'English': 'Overall view',
+                'French': 'Vue d\'ensemble',
+                'German': 'Ãœberblick',
+                'Spanish': 'Vista general',
+                'Dutch': 'Algemeen overzicht'
+            };
 
       let settings = {
-              vedi_ingombri:      true,
-              vedi_profili:       true,
+              vedi_ingombri:      true,                
               vedi_markerNodi:    true,
               vedi_profili:       true,
               vedi_etichette:     false,
@@ -14306,7 +15471,7 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
               vedi_piastreComp:   true,
               vedi_gambe:         true,
               vedi_zavorre:       true,
-              vedi_quoteEsterne:  false,
+              vedi_quoteEsterne:  true,
               vedi_coverZones:    false,
               piazza_martinetti:  true,
               vedi_martinetti:    false,
@@ -14319,15 +15484,27 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
               vedi_powerLines:    false,
               vedi_componenti_elettronici: false,
               vedi_3D:            false,
-              vedi_3D_martinetti: false             
+              vedi_3D_martinetti: false,
+              vedi_tipo_profilo:  false             
                   };
 
-      this.SVGgenerale('1', settings);
+      this.SVGgenerale('1', settings, title);
+
       
+
+
+      title = {
+                'Italian': 'Nomenclatura gruppi di profili',
+                'English': 'Profile group nomenclature',
+                'French': 'Nomenclature des groupes de profils',
+                'German': 'Profilgruppennomenklatur',
+                'Spanish': 'Nomenclatura del grupo de perfiles',
+                'Dutch': 'Profielgroepnomenclatuur'
+              };
       settings.carica_coverZones   = false;
       settings.vedi_etichette      = true;
-      settings.vedi_misure         = true;
-      settings.vedi_quoteEsterne   = true;
+      settings.vedi_misure         = false;
+      settings.vedi_quoteEsterne   = false;
       settings.vedi_zavorre        = false;
       settings.piazza_martinetti   = false;
       settings.vedi_ricoprimento   = false;
@@ -14335,8 +15512,42 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
       settings.vedi_vetrate        = false;
       settings.vedi_ledStrip       = false;
       
-      this.SVGgenerale('2', settings);
+      this.SVGgenerale('1x', settings, title);
 
+
+
+      title = {
+                'Italian': 'Profili strutturali',
+                'English': 'Structural profiles',
+                'French': 'Profils structurels',
+                'German': 'Strukturprofile',
+                'Spanish': 'Perfiles estructurales',
+                'Dutch': 'Structuurprofielen'
+              };
+      settings.carica_coverZones   = false;
+      settings.vedi_etichette      = true;
+      settings.vedi_misure         = true;
+      settings.vedi_quoteEsterne   = false;
+      settings.vedi_zavorre        = false;
+      settings.piazza_martinetti   = false;
+      settings.vedi_ricoprimento   = false;
+      settings.vedi_magatelli      = false;
+      settings.vedi_vetrate        = false;
+      settings.vedi_ledStrip       = false;
+      settings.vedi_tipo_profilo   = true;
+      
+
+      this.SVGgenerale('2', settings, title);
+
+
+      title = {
+                'Italian': 'Configurazione dei martinetti',
+                'English': 'Jack Configuration',
+                'French': 'Disposition des vÃ©rins',
+                'German': 'Heberkonfiguration',
+                'Spanish': 'ConfiguraciÃ³n de los gatos',
+                'Dutch': 'Krikconfiguratie'
+              };
       settings.vedi_etichette      = false;
       settings.vedi_misure         = false;
       settings.vedi_quoteEsterne   = false;
@@ -14345,12 +15556,33 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
       settings.vedi_coverZones     = false;
       settings.vedi_magatelli      = true;
       settings.vedi_ricoprimento   = true;
-      this.SVGgenerale('3', settings);
+      this.SVGgenerale('3', settings, title);
 
+
+
+
+      title = {
+                'Italian': 'Componenti di lattoneria',
+                'English': 'Sheet Metal Roofing Components',
+                'French': 'Composants de zinguerie',
+                'German': 'Spengler-Bauteile',
+                'Spanish': 'Componentes de hojalaterÃ­a',
+                'Dutch': 'Componenten voor zinkwerk'
+              };
       settings.vedi_lattoneria     = true;
-      this.SVGgenerale('4', settings);
+      this.SVGgenerale('4', settings, title);
 
-      
+
+
+
+      title = {
+                'Italian': 'Schema Elettrico',
+                'English': 'Wiring Diagram',
+                'French': 'SchÃ©ma Ã©lectrique',
+                'German': 'Schaltplan',
+                'Spanish': 'Esquema elÃ©ctrico',
+                'Dutch': 'Elektrisch schema'
+              };
       settings.vedi_zavorre        = false;
       settings.vedi_martinetti     = false;
       settings.vedi_coverZones     = false;
@@ -14362,9 +15594,20 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
       settings.vedi_ledStrip       = true;
       settings.vedi_cablaggio      = true;
       if(this.lista_stripLED.length>0)
-         this.SVGgenerale('5', settings);
+         this.SVGgenerale('5', settings, title);
 
-      
+
+
+
+     
+      title = {
+                'Italian': 'Linee di alimentazione elettrica',
+                'English': 'Power lines',
+                'French': 'Lignes d\'alimentation Ã©lectrique',
+                'German': 'Stromversorgungsleitungen',
+                'Spanish': 'LÃ­neas de alimentaciÃ³n elÃ©ctrica',
+                'Dutch': 'Voedingsleidingen'
+              }; 
       settings.vedi_markerNodi    = false;
       settings.vedi_ingombri      = false;
       settings.vedi_profili       = false;
@@ -14387,21 +15630,41 @@ svgElementiMartinettoInLegenda(posizione, lista, indice)
       settings.vedi_powerLines    = true;
       settings.vedi_componenti_elettronici = false;
       if(this.lista_stripLED.length>0)
-         this.SVGgenerale('6', settings);  
+         this.SVGgenerale('6', settings, title);  
 
+
+      title = {
+                'Italian': 'Componenti elettrici',
+                'English': 'Electrical components',
+                'French': 'Composants Ã©lectriques',
+                'German': 'Elektrische Bauteile',
+                'Spanish': 'Componentes elÃ©ctricos',
+                'Dutch': 'Elektrische componenten'
+              }; 
       settings.vedi_powerLines    = false;
       settings.vedi_componenti_elettronici = true;
       if(this.lista_stripLED.length>0)
-         this.SVGgenerale('7', settings); 
+         this.SVGgenerale('7', settings, title); 
         
       
       settings.vedi_componenti_elettronici = false;
+      /*
       settings.vedi_3D_martinetti          = true;
-      this.SVGgenerale('8', settings); 
+      this.SVGgenerale('8', settings, title); 
+      */
 
+      title = {
+                'Italian': 'Vista d\'insieme 3D',
+                'English': '3D Overviewn',
+                'French': 'Vue d\'ensemble 3D',
+                'German': '3D-Gesamtansicht',
+                'Spanish': 'Vista general en 3D',
+                'Dutch': '3D-overzicht'
+              };
       settings.vedi_3D_martinetti          = false;
       settings.vedi_3D                     = true;
-      this.SVGgenerale('9', settings); 
+      settings.vedi_componenti_elettronici = false;
+      this.SVGgenerale('9', settings, title); 
 
 
   }
@@ -14553,7 +15816,6 @@ let dimensioni = {w:243.93, h:108.45};
 let info = this.setupCurrentScale(dimensioni, dim_target);
 let sDis = '';
 sDis += '<g>';
-//sDis += ScriviLabel(info.pos, etk, obj);
 sDis += '<g transform="translate('+info.pos.x+' '+info.pos.y+')" ><g transform="scale('+info.scale+')" ><g transform="matrix(.66978 0 0 .66978 56.649 -30.439)"><g transform="matrix(.35278 0 0 -.35278 200.8 88.148)"><path d="m0 0-11.776-4.91" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 200.8 95.092)"><path d="m0 0-2.124-0.886" fill="none" stroke="#040606" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 220.12 123.45)"><path d="m0 0c0 39.646-38.684 75.538-101.19 101.5-62.501 25.982-148.85 42.049-244.21 42.049-97.825 0-186.1-16.894-248.96-44.045-59.708-25.801-96.411-60.88-96.411-99.505v-19.626c0-39.647 38.653-75.523 101.16-101.49 62.501-25.998 148.82-42.049 244.21-42.049 93.227 0 177.8 15.347 239.97 40.305 64.995 26.098 105.42 62.712 105.42 103.23z" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -23.569 123.45)"><path d="m0 0c0-39.644 38.652-75.535 101.16-101.49 62.501-25.964 148.82-42.062 244.21-42.062 93.228 0 177.8 15.363 239.97 40.32 64.995 26.1 105.42 62.699 105.42 103.23" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -20.412 123.45)"><path d="m0 0c0-16.893 8.23-33.545 24.463-49.494 16.576-16.288 40.523-31 71.177-43.727 64.231-26.682 149.74-41.377 240.78-41.377 88.866 0 172.91 14.09 236.64 39.676 31.92 12.818 56.893 27.742 74.224 44.358 16.975 16.273 25.582 33.286 25.582 50.564" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 216.96 123.45)"><path d="m0 0c0 16.89-8.235 33.543-24.477 49.497-16.581 16.287-40.534 31.004-71.194 43.738-64.165 26.675-149.67 41.365-240.78 41.365-47.286 0-93.042-3.936-136-11.699-41.32-7.465-78.13-18.102-109.41-31.612-29.238-12.634-52.043-27.108-67.782-43.02-15.413-15.584-23.228-31.825-23.228-48.269" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -18.305 121.65)"><path d="m0 0c-2.388-4.902-4.062-9.844-5.019-14.813" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 216.57 126.61)"><path d="m0 0c-2.735 13.228-10.565 26.248-23.377 38.833-16.581 16.287-40.534 31.004-71.194 43.738-16.041 6.669-33.416 12.589-51.879 17.717" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 218.47 123.45)"><path d="m0 0c0-18.494-9.052-36.551-26.904-53.666-17.731-16.997-43.164-32.219-75.598-45.242-64.229-25.785-148.84-39.986-238.24-39.986-91.589 0-177.68 14.812-242.43 41.706-31.163 12.938-55.568 27.955-72.539 44.629-17.085 16.788-25.748 34.471-25.748 52.559" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -21.927 123.45)"><path d="m0 0c0 17.616 8.233 34.872 24.47 51.289 16.128 16.306 39.387 31.09 69.133 43.943 31.58 13.64 68.706 24.372 110.35 31.897 43.207 7.808 89.22 11.767 136.76 11.767 91.656 0 177.75-14.807 242.42-41.694 31.169-12.945 55.581-27.965 72.556-44.64 17.094-16.792 25.762-34.476 25.762-52.562" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 114.65 73.314)"><path d="m0 0c95.359 0 181.71-16.066 244.21-42.049v-19.681" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 196.64 89.88)"><path d="m0 0c-26.529 10.313-56.401 18.671-88.592 24.895" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 142.99 76.332)"><path d="m0 0c58.165-5.766 111.72-17.797 155.9-35.277" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 133.5 168.66)"><path d="m0 0c29.912 5.876 57.123 13.74 80.65 23.186 56.621 22.736 91.841 54.633 91.841 89.93v19.64c0 34.539-33.7 65.806-88.151 88.425-54.449 22.635-129.67 36.631-212.75 36.631-85.221 0-162.12-14.717-216.88-38.37-52.016-22.476-83.99-53.037-83.99-86.686v-19.64c0-4.317 0.525-8.583 1.552-12.787" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -17.935 121.83)"><path d="m0 0c0-34.536 33.673-65.804 88.124-88.411 54.449-22.619 129.65-36.643 212.75-36.643 81.217 0 154.9 13.384 209.06 35.126 56.621 22.737 91.841 54.62 91.841 89.928" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -16.294 121.83)"><path d="m0 0c0 15.184 7.114 30.075 21.145 44.261 13.995 14.149 34.194 26.986 60.037 38.153 56.718 24.497 133.09 37.989 215.04 37.989 79.77 0 154.69-12.883 210.96-36.276 27.081-11.249 48.284-24.292 63.017-38.764 14.774-14.511 22.265-29.774 22.265-45.363" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 192.71 121.83)"><path d="m0 0c0-31.714-32.411-62.917-88.921-85.608-55.886-22.436-129.52-34.791-207.32-34.791-79.712 0-154.63 12.886-210.96 36.286-27.077 11.242-48.274 24.281-63.004 38.754-14.765 14.507-22.251 29.768-22.251 45.359" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 191.2 121.83)"><path d="m0 0c0 14.394-7.059 28.625-20.979 42.299-14.339 14.085-35.084 26.823-61.657 37.861-55.761 23.181-130.1 35.947-209.31 35.947-81.377 0-157.14-13.366-213.33-37.636-25.335-10.949-45.081-23.475-58.687-37.232-13.207-13.352-19.903-27.226-19.903-41.239" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -10.135 116.87)"><path d="m0 0c-6.052-7.613-10.032-15.369-11.909-23.198" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 190.73 124.96)"><path d="m0 0c-2.638 10.716-9.219 21.284-19.658 31.539-14.34 14.086-35.084 26.824-61.657 37.862-49.203 20.454-112.87 32.799-181.58 35.421" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -14.778 121.83)"><path d="m0 0c0-14.395 7.054-28.625 20.967-42.295 14.334-14.085 35.073-26.82 61.64-37.85 55.82-23.189 130.16-35.959 209.32-35.959 77.275 0 150.34 12.247 205.72 34.482 54.797 22.004 86.226 51.754 86.226 81.622" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 140.43 156.93)"><path d="m0 0c45.233 18.942 73.186 45.033 73.186 73.822v19.627c0 28.949-28.247 55.157-73.887 74.115-45.637 18.972-108.69 30.704-178.32 30.704-71.429 0-135.88-12.336-181.78-32.162-43.597-18.838-70.398-44.454-70.398-72.657v-19.627c0-0.493 8e-3 -0.986 0.024-1.477" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -11.694 123.96)"><path d="m0 0c0-28.948 28.225-55.155 73.864-74.104 45.638-18.959 108.67-30.713 178.32-30.713 68.074 0 129.83 11.217 175.23 29.441 47.459 19.058 76.979 45.781 76.979 75.376" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -10.052 123.96)"><path d="m0 0c0 12.521 5.89 24.823 17.505 36.567 11.663 11.792 28.515 22.497 50.085 31.818 47.448 20.494 111.35 31.78 179.94 31.78 66.764 0 129.46-10.778 176.54-30.349 45.132-18.747 71.017-44.194 71.017-69.816" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 164.6 123.96)"><path d="m0 0c0-26.259-26.994-52.157-74.059-71.057-46.754-18.769-108.37-29.106-173.49-29.106-66.718 0-129.41 10.78-176.54 30.356-45.117 18.733-70.994 44.176-70.994 69.807" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 9.1315 110.64)"><path d="m0 0c-14.026-7.297-25.364-15.281-33.819-23.83-7.702-7.788-12.695-15.767-14.922-23.823" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -8.5367 123.96)"><path d="m0 0c0-23.808 24.912-47.806 68.347-65.839 46.614-19.364 108.72-30.028 174.89-30.028 64.589 0 125.64 10.226 171.89 28.797 45.352 18.211 71.363 42.657 71.363 67.07" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 163.09 123.96)"><path d="m0 0c0 23.8-24.92 47.802-68.37 65.85-46.567 19.358-108.68 30.019-174.89 30.019-68.015 0-131.31-11.161-178.24-31.428-21.064-9.101-37.461-19.496-48.735-30.894-10.791-10.911-16.263-22.198-16.263-33.547" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 162.48 127.05)"><path d="m0 0c-14.269 54.16-193.53 97.966-259.98 87.644" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 20.062 104.38)"><path d="m0 0c-39.411-18.494-63.286-42.934-63.286-69.58v-19.627c0-0.493 9e-3 -0.986 0.024-1.478" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -2.2642 128.93)"><path d="m0 0c0-9.845 3.265-19.372 9.367-28.404" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -.62226 128.93)"><path d="m0 0c0 12.521 5.889 24.823 17.505 36.567 10.934 11.057 26.432 21.158 46.102 30.057" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 6.3306 142.54)"><path d="m0 0c-12.837 12.216-19.709 25.375-19.709 38.584" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 23.823 113.12)"><path d="m0 0c-21.064-9.102-37.461-19.496-48.735-30.895-7.703-7.788-12.695-15.766-14.922-23.823" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 .89324 128.93)"><path d="m0 0c0-16.847 12.473-33.787 35.155-48.644" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 23.823 106.2)"><path d="m0 0c-21.064-9.102-37.461-19.496-48.735-30.895-10.791-10.911-16.263-22.198-16.263-33.546" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 196.64 89.88)"><path d="m0 0v-9.449" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 198.44 89.489)"><path d="m0 0v-13.1" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 23.823 113.12)"><path d="m0 0 22.723 9.258c2.532 1.158 4.198 4.201 4.198 8.435 0 2.402-0.536 4.865-1.462 7.14-1.688 4.147-4.671 7.674-8.07 9.081-1.973 0.817-3.808 0.805-5.327 0.112l-22.724-9.258" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 27.972 111.44)"><path d="m0 0c2.532 1.157 4.198 4.201 4.198 8.436 0 2.401-0.536 4.864-1.462 7.138-1.687 4.148-4.671 7.675-8.07 9.082-1.973 0.818-3.808 0.805-5.327 0.113" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 24.788 107.63)"><path d="m0 0c0.927-2.275 1.462-4.738 1.462-7.139 0-4.234-1.664-7.279-4.196-8.435" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 20.062 104.38)"><path d="m0 0c1.521 0.693 3.354 0.707 5.328-0.111" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 32.249 109.66)"><path d="m0 0c0.444 0.086 0.87 0.223 1.273 0.407l32.525 15.629c1.921 0.879 3.184 3.187 3.184 6.398 0 1.82-0.407 3.688-1.108 5.413-1.28 3.145-3.543 5.819-6.12 6.886-1.496 0.621-2.888 0.611-4.04 0.085l-35.103-9.643c-0.255-0.116-0.502-0.252-0.738-0.406" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 28.937 100.78)"><path d="m0 0c1.521 0.693 3.355 0.707 5.329-0.111 3.399-1.408 6.381-4.935 8.068-9.082 0.926-2.276 1.461-4.739 1.461-7.139 0-4.234-1.664-7.278-4.196-8.436" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 79.566 107.29)"><path d="m0 0c0 5.586-6.042 11.299-16.576 15.673-11.554 4.805-26.988 7.45-43.461 7.45-13.496 0-26.642-1.862-37.244-5.2" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 44.395 98.92)"><path d="m0 0c11.327 3.666 25.108 5.648 39.659 5.648 17.279 0 33.567-2.815 45.862-7.928 13.176-5.471 20.433-13.09 20.433-21.452" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 73.457 112.93)"><path d="m0 0c11.005 4.419 17.316 10.241 17.316 15.975" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 81.773 107.29)"><path d="m0 0c0-8.546-7.544-16.281-21.242-21.782" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 66.689 115.65)"><path d="m0 0c5.418 2.322 13.527 5.744 19.185 7.702" fill="none" stroke="#040606" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 74.28 114.98)"><path d="m0 0c-5.837-1.956-12.733-4.901-18.952-7.679" fill="none" stroke="#040606" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10" stroke-width=".7"/></g><g transform="translate(152.36,-122.19)"><g transform="matrix(.35278 0 0 -.35278 -95.468 244.73)"><path d="m0 0c1.266-1.673 2.81-2.987 4.476-3.677 1.612-0.668 3.111-0.656 4.352-0.089" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -95.423 238.93)"><path d="m0 0c-2.067-0.943-3.428-3.428-3.428-6.885 0-1.001 0.114-2.015 0.326-3.015" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -94.689 244.42)"><path d="m0 0c1.266-1.673 2.81-2.986 4.476-3.677 0.629-0.261 1.242-0.418 1.828-0.478" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -95.245 239.08)"><path d="m0 0c-1.08-1.272-1.727-3.194-1.727-5.578 0-1.001 0.115-2.014 0.327-3.014" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -93.911 244.1)"><path d="m0 0c1.266-1.672 2.81-2.986 4.477-3.676 0.292-0.121 0.58-0.22 0.863-0.297" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -94.699 239.1)"><path d="m0 0c-0.679-1.206-1.067-2.777-1.067-4.626 0-1.001 0.113-2.016 0.325-3.015" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -93.132 243.79)"><path d="m0 0c1.109-1.466 2.433-2.657 3.865-3.393" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -94.133 239.28)"><path d="m0 0c-0.301-0.941-0.464-2.024-0.464-3.223 0-1.001 0.113-2.015 0.326-3.015" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -92.353 243.47)"><path d="m0 0c0.769-1.017 1.641-1.9 2.58-2.592" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -93.489 239.6)"><path d="m0 0c-0.054-0.452-0.081-0.925-0.081-1.419 0-1.001 0.114-2.015 0.326-3.015" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -91.574 243.16)"><path d="m0 0c0.209-0.276 0.425-0.542 0.648-0.797" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -92.716 240.25)"><path d="m0 0c0.055-0.563 0.143-1.127 0.261-1.686" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -95.423 238.93)"><path d="m0 0c1.242 0.566 2.738 0.577 4.35-0.09 2.773-1.149 5.208-4.028 6.584-7.412 0.755-1.857 1.193-3.867 1.193-5.826 0-3.455-1.358-5.94-3.425-6.884" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -96.021 245.1)"><path d="m0 0c1.653-2.347 3.733-4.198 5.994-5.135 2.022-0.837 3.9-0.823 5.456-0.111l16.432 6.801c9.762 4.114 0.845 30.216-10.906 25.341l-16.434-6.803c-2.593-1.182-4.299-4.298-4.299-8.631 0-1.493 0.202-3.009 0.574-4.491" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -95.83 238.02)"><path d="m0 0c1.556 0.71 3.433 0.723 5.452-0.113 3.477-1.44 6.528-5.049 8.255-9.292 0.947-2.328 1.495-4.848 1.495-7.304 0-4.332-1.703-7.446-4.294-8.63" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -98.151 243.75)"><path d="m0 0c3.899 1.629 10.239 5.115 17.523 8.042" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -91.314 242.59)"><path d="m0 0c-7.142-2.798-13.244-6.086-17.321-7.761" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -110.19 247.26)"><path d="m0 0-1.472-0.604" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -101.98 246.13)"><path d="m0 0c-0.947 1.651-2.274 2.984-3.743 3.592-1.078 0.447-2.081 0.44-2.911 0.061l-2.452-1.035" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -102.82 249.86)"><path d="m0 0 1.566 0.686c1.385 0.633 2.295 2.296 2.295 4.611 0 0.913-0.141 1.842-0.398 2.742" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -108.76 252.32)"><path d="m0 0 2.258 0.935" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -103.56 247.41)"><path d="m0 0 1.237-0.445c0.504-0.193 0.827-0.677 0.827-1.368v-4.545c0-1.204-0.984-2.598-2.188-3.096l-9.642-3.994c-0.544-0.225-1.044-0.231-1.427-0.058l-1.237 0.444" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -107.51 252.17)"><path d="m0 0c-0.465 0.209-0.761 0.681-0.761 1.341v4.546c0 1.203 0.985 2.596 2.189 3.095l9.641 3.994c0.514 0.212 0.987 0.23 1.362 0.086" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -107.95 252.02)"><path d="m0 0c-0.466 0.209-0.762 0.681-0.762 1.341v4.546c0 1.203 0.986 2.596 2.189 3.095l9.642 3.994c0.513 0.212 0.987 0.23 1.361 0.086" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -107.3 249.64)"><path d="m0 0v-6.018" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -106.76 249.41)"><path d="m0 0v-6.018" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -106.22 249.19)"><path d="m0 0v-6.018" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -105.68 248.97)"><path d="m0 0v-6.018" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -105.14 248.74)"><path d="m0 0v-6.019" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -104.6 248.52)"><path d="m0 0v-6.018" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -104.06 248.3)"><path d="m0 0v-6.018" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -103.52 248.07)"><path d="m0 0v-6.018" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -103.81 246.18)"><path d="m0 0-10.945-4.549c-0.852-0.354-4.374 0.572-5.226 0.926-0.406 0.169-1.008 0.541-1.434 0.923" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -103.76 246.45)"><path d="m0 0c0.093-0.196 0.066-0.357-0.146-0.445l-10.946-4.549c-0.851-0.354-4.374 0.572-5.225 0.926-0.852 0.354-2.567 1.604-1.715 1.958" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -103.76 246.45)"><path d="m0 0v1.198c-0.28 0.59-1.638 1.503-2.276 1.768-0.851 0.353-3.959 1.025-4.81 0.671l-10.946-4.549v-1.198" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -109.61 246.64)"><path d="m0 0 7.464-1.993" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -109.7 247.21)"><path d="m0 0 5.193-1.387" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -106.13 246.98)"><path d="m0 0-7.465 1.993" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -108.03 245.89)"><path d="m0 0 7.464-1.993" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -107.1 245.55)"><path d="m0 0 7.464-1.993" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -106.08 245.24)"><path d="m0 0 4.911-1.312" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -105.29 245.4)"><path d="m0 0-6.377-6.376" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -104.56 245.46)"><path d="m0 0-4.368-4.369" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -104.13 245.86)"><path d="m0 0-1.626-1.626" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -106.01 245.25)"><path d="m0 0-6.376-6.376" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -107.33 245.69)"><path d="m0 0-5.136-5.136" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -108.7 246.22)"><path d="m0 0-2.821-2.821" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -111.29 253.88)"><path d="m0 0c0.442 0.04 0.86 0.151 1.248 0.329l3.512 1.397c1.7 0.777 2.818 2.82 2.818 5.664 0 1.612-0.359 3.265-0.98 4.793-1.134 2.784-3.137 5.152-5.419 6.097-1.325 0.549-2.557 0.54-3.576 0.075l-3.513-1.397c-0.128-0.06-0.254-0.125-0.375-0.198" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -113.38 247.9)"><path d="m0 0c1.021 0.466 2.253 0.474 3.578-0.075 2.281-0.945 4.284-3.313 5.417-6.097 0.622-1.528 0.982-3.182 0.982-4.793 0-2.843-1.119-4.887-2.819-5.664" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -115.48 253.52)"><path d="m0 0c0.881-1.073 1.921-1.914 3.036-2.375 1.19-0.493 2.296-0.484 3.212-0.065l3.149 1.253c1.526 0.697 2.53 2.53 2.53 5.081 0 1.446-0.323 2.929-0.881 4.299-1.017 2.498-2.814 4.622-4.86 5.47-1.189 0.492-2.293 0.484-3.208 0.067l-3.151-1.254c-1.526-0.696-2.53-2.53-2.53-5.081 0-0.348 0.018-0.698 0.055-1.048" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -115.54 249.12)"><path d="m0 0c0.915 0.418 2.021 0.426 3.209-0.067 2.047-0.848 3.844-2.972 4.859-5.47 0.558-1.37 0.88-2.853 0.88-4.299 0-2.55-1.002-4.384-2.527-5.08" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -115.05 248.96)"><path d="m0 0c0.542 1.041 1.332 1.832 2.32 2.283 1.228 0.561 2.634 0.542 4.067-0.052 2.243-0.928 4.278-3.193 5.443-6.057 0.627-1.541 0.959-3.168 0.959-4.704 0-2.89-1.18-5.154-3.155-6.057-0.596-0.272-1.235-0.408-1.898-0.408-0.415 0-0.84 0.054-1.27 0.16" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -114.04 252.86)"><path d="m0 0c0.618 0.282 1.024 1.025 1.024 2.058 0 0.586-0.13 1.186-0.356 1.741-0.412 1.012-1.14 1.872-1.969 2.216-0.481 0.199-0.928 0.196-1.3 0.027l-14.278-5.967c-0.618-0.282-1.025-1.025-1.025-2.058 0-0.602 0.137-1.22 0.375-1.788 0.415-0.991 1.133-1.831 1.95-2.17 0.481-0.199 0.93-0.196 1.301-0.026z" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -119.99 252.83)"><path d="m0 0c0.371 0.169 0.818 0.172 1.3-0.027 0.829-0.343 1.556-1.204 1.968-2.216 0.226-0.555 0.356-1.155 0.356-1.741 0-1.033-0.405-1.776-1.023-2.058" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -119.3 254.39)"><path d="m0 0c0.282 0.129 0.469 0.469 0.469 0.942 0 0.276-0.064 0.558-0.172 0.818-0.19 0.453-0.519 0.838-0.892 0.992-0.22 0.092-0.426 0.09-0.595 0.013" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -119.3 254.39)"><path d="m0 0c-0.17-0.077-0.375-0.078-0.595 0.013-0.38 0.157-0.713 0.55-0.901 1.013-0.103 0.254-0.163 0.529-0.163 0.797 0 0.473 0.186 0.813 0.469 0.942" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -119.41 252.59)"><path d="m0 0c0.37 0.169 0.818 0.172 1.3-0.027 0.829-0.344 1.556-1.204 1.968-2.216 0.226-0.555 0.356-1.155 0.356-1.741 0-1.033-0.405-1.776-1.023-2.058" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -100.65 245.58)"><path d="m0 0c-0.941 1.664-2.271 3.009-3.745 3.619-1.069 0.443-2.065 0.436-2.889 0.061l-2.013-0.86c-0.251-0.115-0.488-0.264-0.705-0.445" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -101.93 249.41)"><path d="m0 0c0.266 0.045 0.52 0.124 0.76 0.233l2.012 0.859c1.374 0.629 2.278 2.279 2.278 4.575 0 0.866-0.129 1.745-0.363 2.6" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -100.99 246.77)"><path d="m0 0c0.244-0.875 0.379-1.777 0.379-2.664 0-2.295-0.902-3.947-2.275-4.574" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -103.7 244.58)"><path d="m0 0c0.824 0.376 1.819 0.383 2.89-0.061 1.478-0.612 2.812-1.964 3.755-3.637" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -99.221 244.98)"><path d="m0 0c-0.943 1.679-2.28 3.037-3.763 3.65-1.07 0.444-2.065 0.437-2.888 0.061l-2.014-0.86c-0.314-0.143-0.604-0.34-0.863-0.585" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -100.65 248.81)"><path d="m0 0c0.411 0.019 0.799 0.113 1.154 0.275l2.013 0.86c1.374 0.628 2.277 2.278 2.277 4.574 0 0.848-0.123 1.708-0.347 2.546" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -99.559 246.2)"><path d="m0 0c0.227-0.843 0.352-1.71 0.352-2.563 0-2.296-0.904-3.947-2.277-4.574" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -102.28 243.98)"><path d="m0 0c0.824 0.376 1.819 0.383 2.89-0.06 1.442-0.598 2.747-1.899 3.684-3.516" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -99.217 248.21)"><path d="m0 0c0.403 0.021 0.784 0.115 1.135 0.274l2.012 0.86c1.374 0.628 2.277 2.278 2.277 4.574 0 1.303-0.291 2.638-0.792 3.872-0.916 2.249-2.533 4.162-4.377 4.925-1.07 0.443-2.066 0.436-2.889 0.061l-2.013-0.86c-0.309-0.141-0.593-0.333-0.849-0.573" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -98.131 245.62)"><path d="m0 0c0.214-0.817 0.33-1.656 0.33-2.481 0-2.297-0.902-3.948-2.275-4.575" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -100.86 243.37)"><path d="m0 0c0.824 0.376 1.819 0.383 2.89-0.06 1.507-0.624 2.864-2.018 3.808-3.735" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".3"/></g><g transform="matrix(.35278 0 0 -.35278 -101.98 246.13)"><path d="m0 0 1.76 0.683" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -101.61 247.01)"><path d="m0 0 1.76 0.683" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -100.27 246.49)"><path d="m0 0 1.76 0.683" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -100.65 245.58)"><path d="m0 0 1.76 0.683" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -99.221 244.98)"><path d="m0 0 1.759 0.683" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g><g transform="matrix(.35278 0 0 -.35278 -98.847 245.9)"><path d="m0 0 1.76 0.683" fill="none" stroke="#231f20" stroke-linecap="round" stroke-linejoin="round" stroke-width=".7"/></g></g></g><rect y="-.00087243" width="244.94" height="109.13" fill="none" stroke="#000" stroke-width=".26458"/><text x="111.3986" y="59.660587" fill="#000000" font-family="sans-serif" font-size="14.356px" letter-spacing="0px" stroke-width=".14954" word-spacing="0px" style="line-height:1.25" xml:space="preserve"><tspan x="111.3986" y="59.660587" stroke-width=".14954">'+etk.opt+'</tspan></text></g></g>';
 sDis += this.ScriviLabel(info.pos, etk, obj);
 sDis += '</g>';
@@ -14664,7 +15926,7 @@ let max_altezza        = parseFloat(282-4*DeltaCornicetta);
 let max_contenimento   = parseFloat(0.7*max_altezza)
 
 this.FIRST_X_POSITION_ON_GRID = parseFloat(2*DeltaCornicetta);
-this.FIRST_Y_POSITION_ON_GRID = (max_altezza-parseFloat(COMPONENTS_FLAG.filter(el=> {return el.counter>0;}).length)*ALTEZZA_RIQUADRI/3)/2; //165;
+this.FIRST_Y_POSITION_ON_GRID = (max_altezza-parseFloat(this.COMPONENTS_FLAG.filter(el=> {return el.counter>0;}).length)*this.ALTEZZA_RIQUADRI/3)/2; //165;
 this.LAST_X_POSITION_ON_GRID = this.FIRST_X_POSITION_ON_GRID;
 this.LAST_Y_POSITION_ON_GRID = this.FIRST_Y_POSITION_ON_GRID;
 this.LAST_ROW_ON_GRID = 1;
@@ -14698,7 +15960,7 @@ do{
     this.ALTEZZA_RIQUADRI = parseInt(this.ALTEZZA_RIQUADRI-1);
     errore = true;
   }
-} while(errore==true && ALTEZZA_RIQUADRI>10);
+} while(errore==true && this.ALTEZZA_RIQUADRI>10);
 
 this.FIRST_X_POSITION_ON_GRID = parseFloat(2*DeltaCornicetta);
 this.FIRST_Y_POSITION_ON_GRID = parseFloat((max_altezza-(num_righe_usate*this.ALTEZZA_RIQUADRI))/2); //165;
@@ -14722,17 +15984,28 @@ return out;
 }
 
 
-EseguiFunzione(f, p1, p2, obj, lunghezza=0) {
-  //return f(p1, p2, obj, lunghezza);
+EseguiFunzione(f, p1, p2, obj, lunghezza=0) {    
   return f.call(this, p1, p2, obj, lunghezza);
 }
 
 DisegnaIconaComponenteUsato(label, dim_target, obj) {
   let sDis = '';
-  if (this.SetGetFLAG(label, 0).valore) {
-      //console.log('funzione: '+SetGetFLAG(label, 0).funzione);
+  
+  try {
+    if (this.SetGetFLAG(label, 0).valore) 
+      {
       sDis += this.EseguiFunzione(this.SetGetFLAG(label, 0).funzione, dim_target, this.SetGetFLAG(label, 0), obj);
+      }
+  } 
+  catch (error) 
+  {
+    console.log('---------------------------');
+    console.log(label);
+    console.log(error); 
+    console.log('');
+    console.log('');
   }
+  
   return sDis;
 }
 
@@ -14747,33 +16020,43 @@ SetGetFLAG(name, type, new_value=null) {
   let opt = '';
 
   for (let i = 0; i < this.COMPONENTS_FLAG.length; i++) {
-      if (this.COMPONENTS_FLAG[i].name == name) {
-          found = true;
-          pallinatura = this.COMPONENTS_FLAG[i].pallinatura;
-          funzione = this.COMPONENTS_FLAG[i].funzione;
-          smeup = this.COMPONENTS_FLAG[i].smeup;
-          opt = this.COMPONENTS_FLAG[i].opt;
+      if (this.COMPONENTS_FLAG[i].name === name) 
+        {
+          
+          let tmpOBJ = Object.assign({}, this.COMPONENTS_FLAG[i]);
+
+          
+
+          found       = true;
+          pallinatura = tmpOBJ.pallinatura;
+          funzione    = tmpOBJ.funzione;
+          smeup       = tmpOBJ.smeup;
+          opt         = tmpOBJ.opt;
+
           //get
           if (type == 0) {
-              valore = this.COMPONENTS_FLAG[i].active;
+              valore = tmpOBJ.active;
 
-              if (typeof (this.COMPONENTS_FLAG[i].lunghezza) !== 'undefined') 
+              if (typeof (tmpOBJ.lunghezza) !== 'undefined') 
               {
-                  lunghezza = this.COMPONENTS_FLAG[i].lunghezza;
+                  lunghezza = tmpOBJ.lunghezza;
               }
           }
 
           //set
           if (type == 1) {
-              this.COMPONENTS_FLAG[i].active = (new_value !== null) ? new_value : false;
-              valore = this.COMPONENTS_FLAG[i].active;
+              tmpOBJ.active = (new_value !== null) ? new_value : false;
+              valore = tmpOBJ.active;
               if (valore == false)
-                  this.COMPONENTS_FLAG[i].counter = 0;
+                  tmpOBJ.counter = 0;
               if (valore == true)
-                  this.COMPONENTS_FLAG[i].counter++;
+                  tmpOBJ.counter++;
 
+              this.COMPONENTS_FLAG[i] =  Object.assign({}, tmpOBJ); 
+             
           }
-          contatore = this.COMPONENTS_FLAG[i].counter;
+          contatore = tmpOBJ.counter;
+          break;
       }
   }
 
@@ -14799,39 +16082,58 @@ USINGComponents(name, type, new_value=null) {
   let smeup = '';
   let lunghezza = 0;
   let opt = '';
+  console.log('-----------------------------------------');
+  console.log('name: ', name);
+  console.log('type: ', type);
+  console.log('new_value: ', new_value);
 
-  for (let i = 0; i < this.COMPONENTS_FLAG.length; i++) {
-      if (this.COMPONENTS_FLAG[i].name == name) {
+  for (let i = 0; i < this.COMPONENTS_FLAG.length; i++) 
+    {
+      if (this.COMPONENTS_FLAG[i].name === name) 
+        {
+          let tmpOBJ = Object.assign({}, this.COMPONENTS_FLAG[i]);
+
+          console.log('found');
+          console.log('name: ', name);
+          console.log('name: ', tmpOBJ.name, i) ;
+          console.log(tmpOBJ);
+
           found       = true;
-          pallinatura = this.COMPONENTS_FLAG[i].pallinatura;
-          funzione    = this.COMPONENTS_FLAG[i].funzione;
-          smeup       = this.COMPONENTS_FLAG[i].smeup;
-          opt         = this.COMPONENTS_FLAG[i].opt;
+          pallinatura = tmpOBJ.pallinatura;
+          funzione    = tmpOBJ.funzione;
+          smeup       = tmpOBJ.smeup;
+          opt         = tmpOBJ.opt;
 
           //get
           if (type == 0) {
-              valore  = this.COMPONENTS_FLAG[i].active;
+              valore  = tmpOBJ.active;
 
-              if (typeof (this.COMPONENTS_FLAG[i].lunghezza) !== 'undefined') {
-                  lunghezza = this.COMPONENTS_FLAG[i].lunghezza;
-                  ////console.log(COMPONENTS_FLAG[i]);
+              if (typeof (tmpOBJ.lunghezza) !== 'undefined') {
+                  lunghezza = tmpOBJ.lunghezza;
+                  console.log('-->get ', tmpOBJ);
               }
           }
 
           //set
           if (type == 1) {
-              this.COMPONENTS_FLAG[i].active = (new_value !== null) ? new_value : false;
-              valore  = this.COMPONENTS_FLAG[i].active;
+              tmpOBJ.active = (new_value !== null) ? new_value : false;
+              console.log('tmpOBJ.active: ', tmpOBJ.active);
+              valore  = tmpOBJ.active;
               if (valore == false)
-                  this.COMPONENTS_FLAG[i].counter = 0;
+                  tmpOBJ.counter = 0;
               if (valore == true)
-                  this.COMPONENTS_FLAG[i].counter++;
+                  tmpOBJ.counter++;
 
-              ////console.log(  COMPONENTS_FLAG[i]);
+              console.log('set--> ',  this.cloneMyObj(tmpOBJ));
+               this.COMPONENTS_FLAG[i] =  Object.assign({}, tmpOBJ); 
           }
-          contatore = this.COMPONENTS_FLAG[i].counter;
+          //contatore = this.COMPONENTS_FLAG[i].counter;
+          console.log(this.cloneMyObj(this.COMPONENTS_FLAG[i]));
+          break;
       }
   }
+
+  console.log('');
 
   let info = new Object();
   info.found          = found;
@@ -14968,7 +16270,7 @@ for(let i=0;i<copia.length;i++)
     break;
     
     case "PROFILO COVER ESTERNA":
-         elabora = this.ElaboraLunghezza(tmp, 705, "x-x");
+         elabora = this.ElaboraLunghezza(tmp, 715, "x-x");
          if(elabora.toAdd.length>0) toAdd.push(elabora.toAdd);
          if(elabora.toDel.length>0) toDel.push(elabora.toDel);
          if(elabora.toAdd.length>0)
@@ -14979,13 +16281,13 @@ for(let i=0;i<copia.length;i++)
     break;
 
     case "PROFILO CON CAVA":
-        elabora = this.ElaboraLunghezza(tmp, 600, "x-x");
+        elabora = this.ElaboraLunghezza(tmp, 715, "x-x");
         if(elabora.toAdd.length>0) toAdd.push(elabora.toAdd);
         if(elabora.toDel.length>0) toDel.push(elabora.toDel);
     break;
 
     case "PROFILO A C":
-        elabora = this.ElaboraLunghezza(tmp, 600, "x-x");
+        elabora = this.ElaboraLunghezza(tmp, 500, "x-x");
         if(elabora.toAdd.length>0) toAdd.push(elabora.toAdd);
         if(elabora.toDel.length>0) toDel.push(elabora.toDel);
     break;
@@ -15117,6 +16419,7 @@ function setNEWobject(ORDINE, LINGUA,
                       DISTANZA_LGAD1, DISTANZA_LGAB1, DISTANZA_LGBC1, DISTANZA_LGCD1, DISTANZA_LGAD2, DISTANZA_LGAB2, DISTANZA_LGBC2, DISTANZA_LGCD2,
                       DELTA_SP_VAR,
                       CHIUSURA_X1, CHIUSURA_X2, CHIUSURA_Y1, CHIUSURA_Y2, CHIUSURA_X3,  CHIUSURA_X4,  CHIUSURA_Y3,  CHIUSURA_Y4, CHIUSURA_X5,  CHIUSURA_X6,  CHIUSURA_Y5,  CHIUSURA_Y6,  
+                      CHIUSURA_YP1, CHIUSURA_YP2, CHIUSURA_YA2, CHIUSURA_YA1, CHIUSURA_XP1, CHIUSURA_XP2, CHIUSURA_XA2, CHIUSURA_XA1, 
                       CHIUS_SUCCESSIVA_B, CHIUS_SUCCESSIVA_C, CHIUS_SUCCESSIVA_D,
                       OFFSET_A, OFFSET_B, OFFSET_C, OFFSET_D,
                       TIPO_PAVIMENTAZIONE,
@@ -15127,7 +16430,8 @@ function setNEWobject(ORDINE, LINGUA,
                       DISLIVELLO_A, DISLIVELLO_B, DISLIVELLO_C, DISLIVELLO_D,
                       MARTINETTI_PREMIUM,
                       TABELLA_COSTI,
-                      TIPO_RGB
+                      TIPO_RGB,
+                      MODULE_REF
 
 )
 {
@@ -15475,15 +16779,15 @@ let T_ACT_C_DX = 0;
   let VET_SUCCESSIVA_C = (typeof CHIUS_SUCCESSIVA_C== 'undefined')?'':CHIUS_SUCCESSIVA_C;
   let VET_SUCCESSIVA_D = (typeof CHIUS_SUCCESSIVA_D== 'undefined')?'':CHIUS_SUCCESSIVA_D;
 
-  let VETRATA_YP1 = '';//CHIUSURA_YP1;
-  let VETRATA_YP2 = '';//CHIUSURA_YP2;
-  let VETRATA_YA2 = '';//CHIUSURA_YA2;
-  let VETRATA_YA1 = '';//CHIUSURA_YA1;
+  let VETRATA_YP1 = CHIUSURA_YP1;
+  let VETRATA_YP2 = CHIUSURA_YP2;
+  let VETRATA_YA2 = CHIUSURA_YA2;
+  let VETRATA_YA1 = CHIUSURA_YA1;
 
-  let VETRATA_XP1 = '';//CHIUSURA_XP1;
-  let VETRATA_XP2 = '';//CHIUSURA_XP2;
-  let VETRATA_XA1 = '';//CHIUSURA_XA1;
-  let VETRATA_XA2 = '';//CHIUSURA_XA2;
+  let VETRATA_XP1 = CHIUSURA_XP1;
+  let VETRATA_XP2 = CHIUSURA_XP2;
+  let VETRATA_XA1 = CHIUSURA_XA1;
+  let VETRATA_XA2 = CHIUSURA_XA2;
 
 
 
@@ -15988,7 +17292,6 @@ electronics.type          = parseInt(MOTORIZZAZIONE.split('-')[0]);
 
 
 
-
   let obj = {}
   obj.angoli = [(ANG_A),
                 (ANG_B),
@@ -16090,10 +17393,14 @@ electronics.type          = parseInt(MOTORIZZAZIONE.split('-')[0]);
                                                   };
 
 
-  obj.optionals.pedana.dislivelli = {zP1:DISLIVELLO_A, zA1:DISLIVELLO_B, zA2:DISLIVELLO_C, zP2:DISLIVELLO_D};                                                
-  obj.ordine  = ORDINE;
-  obj.lingua  = LINGUA;                                                
-  obj.costing = TABELLA_COSTI=='No'?0:1;
+  obj.optionals.pedana.dislivelli = {zP1:DISLIVELLO_A, zA1:DISLIVELLO_B, zA2:DISLIVELLO_C, zP2:DISLIVELLO_D};   
+  
+  
+
+  obj.ordine      = ORDINE;
+  obj.lingua      = LINGUA; 
+  obj.module_ref  = MODULE_REF;                                               
+  obj.costing     = TABELLA_COSTI=='No'?0:1;
   
   
   return JSON.parse(JSON.stringify(obj));
@@ -16119,6 +17426,7 @@ function start(type = "graph")
                       DISTANZA_LGAD1, DISTANZA_LGAB1, DISTANZA_LGBC1, DISTANZA_LGCD1, DISTANZA_LGAD2, DISTANZA_LGAB2, DISTANZA_LGBC2, DISTANZA_LGCD2,
                       DELTA_SP_VAR,
                       CHIUSURA_X1, CHIUSURA_X2, CHIUSURA_Y1, CHIUSURA_Y2, CHIUSURA_X3,  CHIUSURA_X4,  CHIUSURA_Y3,  CHIUSURA_Y4, CHIUSURA_X5,  CHIUSURA_X6,  CHIUSURA_Y5,  CHIUSURA_Y6,  
+                      CHIUSURA_YP1, CHIUSURA_YP2, CHIUSURA_YA2, CHIUSURA_YA1, CHIUSURA_XP1, CHIUSURA_XP2, CHIUSURA_XA2, CHIUSURA_XA1, 
                       CHIUS_SUCCESSIVA_B, CHIUS_SUCCESSIVA_C, CHIUS_SUCCESSIVA_D,
                       OFFSET_A, OFFSET_B, OFFSET_C, OFFSET_D,
                       TIPO_PAVIMENTAZIONE,
@@ -16127,9 +17435,10 @@ function start(type = "graph")
                       TIPO_BALLAST, BALLAST_EL_DIMENSION_W, BALLAST_EL_DIMENSION_H, BALLAST_EL_DIMENSION_T, BALLAST_EL_WEIGHT, REQUIRED_BALLAST, TAILORED_BALLAST,
                       STRIP_LED_AB, STRIP_LED_BC, STRIP_LED_CD, STRIP_LED_AD, POWER_A, POWER_B, POWER_C, POWER_D, MOTORIZZAZIONE,
                       DISLIVELLO_A, DISLIVELLO_B, DISLIVELLO_C, DISLIVELLO_D,
-                      MARTINETTI_PREMIUM, 
+                      MARTINETTI_PREMIUM,
                       TABELLA_COSTI,
-                      TIPO_RGB
+                      TIPO_RGB,
+                      MODULE_REF
                                                          
  );
 
@@ -16141,7 +17450,7 @@ function start(type = "graph")
  {
   const myElement = document.getElementById('TableBOMTOTAL_PEDANA');
   myElement.innerHTML = '';
-  myDECK.preparaListaSVG();   
+  myDECK.preparaListaSVG(); 
   
   let sDis = '';
   for(let i=0;i<myDECK.grafica.lista_SVG.length;i++)
@@ -16151,6 +17460,10 @@ function start(type = "graph")
   myElement.innerHTML = sDis;
  }
 }
+
+
+
+
 
 
 
