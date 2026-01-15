@@ -1,5 +1,5 @@
-import { _isMessageFieldWithRole } from "@langchain/core/messages";
-import { Rule } from "../types/general";
+
+
 import { functions } from "./libGibus/functions";
 
 import { readFaseAttivaCFbyConf } from "./readFaseAttivaCFbyConf";
@@ -7,7 +7,7 @@ import { readFaseAttivaCFbyConf } from "./readFaseAttivaCFbyConf";
 
 //regola dell'imballo fatta in test, quasi sicuramente va cancellata
 //dato che l'ambiente di produzione avrà la sua numerazione
-export const REC0000384: Rule = async (data) => {
+export const REC0000384 = async (data: any) => {
 
     let filterVariables: any = (await import("./libGibus/functionVariables")).niente;
 

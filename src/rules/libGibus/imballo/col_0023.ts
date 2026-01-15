@@ -5,4 +5,4 @@ export const dim = () => {
         '*D_P5': 10,
         '*P_L': 11
     }
-} 
+}

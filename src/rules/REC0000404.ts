@@ -1,12 +1,12 @@
-import { _isMessageFieldWithRole } from "@langchain/core/messages";
-import { Rule } from "../types/general";
+
+
 import { functions } from "./libGibus/functions";
 import { getCategTess4CicliFasi } from "./getCategTess4CicliFasi";
 
 //questa regola riguarda il telo da fare a Saccolongo relativo a un pacco telo da fare a veggiano
 //fase 30 CUCITURA attiva solo per categorie tessuto ACPOH120 e ACPOWT120
 
-export const REC0000404: Rule = async (data) => {
+export const REC0000404 = async (data: any) => {
 
     let filterVariables: any = (await import("./libGibus/functionVariables")).niente;
 

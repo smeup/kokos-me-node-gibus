@@ -1,5 +1,5 @@
-import { _isMessageFieldWithRole } from "@langchain/core/messages";
-import { Rule } from "../types/general";
+
+
 import { functions } from "./libGibus/functions";
 //import { getCategTess4CicliFasi } from "./getCategTess4CicliFasi";
 //import { readFaseAttivaCF } from "./readFaseAttivaCF";
@@ -7,7 +7,7 @@ import { functions } from "./libGibus/functions";
 //questa regola riguarda il telo da fare a VEGGIANO relativo a un pacco telo da fare a veggiano
 //fase 45 MACCHINA 7 TESTE VEGGIANO sempre attiva in questo caso
 
-export const REC0000399: Rule = async (data) => {
+export const REC0000399 = async (data: any) => {
 
     let filterVariables: any = (await import("./libGibus/functionVariables")).niente;
 

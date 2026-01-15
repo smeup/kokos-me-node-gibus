@@ -1,12 +1,12 @@
-import { _isMessageFieldWithRole } from "@langchain/core/messages";
-import { Rule } from "../types/general";
+
+
 import { functions } from "./libGibus/functions";
 import { dimP90 } from "./libGibus/dimP90";
 
 
 //regola dell'imballo fatta in test, quasi sicuramente va cancellata
 //dato che l'ambiente di produzione avrà la sua numerazione
-export const REG0013666: Rule = async (data) => {
+export const REG0013666 = async (data: any) => {
 
     let filterVariables: any = (await import("./libGibus/functionVariables")).niente;
 

@@ -1,10 +1,9 @@
-import { _isMessageFieldWithRole } from "@langchain/core/messages";
-import { Rule } from "../types/general";
+
+
 import { functions } from "./libGibus/functions";
 import { getColAsta } from "./getColAsta"
 
-
-export const SETCOLASTA: Rule = async (data, finalize = true) => {
+export const SETCOLASTA = async (data: any, finalize = true) => {
 
     let filterVariables: any = (await import("./libGibus/functionVariables")).niente;
 

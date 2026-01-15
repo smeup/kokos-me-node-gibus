@@ -1,9 +1,9 @@
-import { _isMessageFieldWithRole } from "@langchain/core/messages";
-import { Rule } from "../types/general";
+
+
 import { functions } from "./libGibus/functions";
 
 //piastra alu 130875
-export const REG0013726: Rule = async (data) => {
+export const REG0013726 = async (data: any) => {
 
     let filterVariables: any = (await import("./libGibus/functionVariables")).niente;
 

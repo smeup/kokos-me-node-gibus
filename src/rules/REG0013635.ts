@@ -1,8 +1,8 @@
-import { Rule } from "../types/general";
+
 import { functions } from "./libGibus/functions";
 import { dimP90 } from "./libGibus/dimP90";
 
-export const REG0013635: Rule = async (data) => {
+export const REG0013635 = async (data: any) => {
 
     let filterVariables: any = (await import("./libGibus/functionVariables")).niente;
 

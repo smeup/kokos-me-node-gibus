@@ -1,10 +1,6 @@
-import { Rule } from "../../types/general";
 import { functions } from "../libGibus/functions";
-// import { Rule } from "../types/general";
-// import  {functions} from "../libGibus/functions";
 
-
-export const REG0011219_NEW: Rule = async (data) => {
+export const REG0011219_NEW = async (data: any) => {
 
    let filterVariables = (await import("../libGibus/functionVariables")).VE;
 

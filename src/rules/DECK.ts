@@ -1,5 +1,5 @@
-import { _isMessageFieldWithRole } from "@langchain/core/messages";
-import { Rule } from "../types/general";
+
+
 import { functions } from "./libGibus/functions";
 import { manageGtechBom } from "./libGibus/bom/bomLib";
 import {version} from "./libGibus/products/class4DECK";
@@ -9,7 +9,7 @@ import {version} from "./libGibus/products/class4DECK";
 //import { calcParObjPedana } from "./libGibus/products/deckLib";
 
 
-const DECK: Rule = async (linkData) => {
+const DECK = async (linkData: any) => {
 
     let kokosVersion: string = '001';
     let filterVariables: any = (await import("./libGibus/functionVariables")).niente;

@@ -2,11 +2,6 @@ import { readCfgData, getDocData } from "../smeup/query";
 import { calcSvgList as calcSvgListDeck } from "../allegati/deckLib";
 
 import {
-    ExecutionContext,
-    Fun,
-    funToString,
-    KokosService,
-    SmeupDataColumn,
     SmeupDataRow,
     SmeupDataStructureWriter,
 } from "@sme.up/kokos-sdk-node";

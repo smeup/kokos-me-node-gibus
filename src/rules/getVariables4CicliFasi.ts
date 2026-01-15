@@ -1,4 +1,4 @@
-import { _isMessageFieldWithRole } from "@langchain/core/messages";
+
 import { connection01 } from "./libGibus/connections";
 
 export const getVariables4CicliFasi = async (data : any) => {

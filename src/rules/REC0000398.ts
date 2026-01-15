@@ -1,11 +1,11 @@
-import { _isMessageFieldWithRole } from "@langchain/core/messages";
-import { Rule } from "../types/general";
+
+
 import { functions } from "./libGibus/functions";
 
 import { readFaseAttivaCFbyConf } from "./readFaseAttivaCFbyConf";
 
 
-export const REC0000398: Rule = async (data) => {
+export const REC0000398 = async (data: any) => {
 
     let filterVariables: any = (await import("./libGibus/functionVariables")).niente;
 

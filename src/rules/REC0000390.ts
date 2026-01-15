@@ -1,5 +1,5 @@
-import { _isMessageFieldWithRole } from "@langchain/core/messages";
-import { Rule } from "../types/general";
+
+
 import { functions } from "./libGibus/functions";
 //import { getCategTess4CicliFasi } from "./getCategTess4CicliFasi";
 
@@ -7,7 +7,7 @@ import { functions } from "./libGibus/functions";
 //fase 10 TAGLIO TELO sempre attiva in questo caso
 //sembra il tutto indipendente dal tessuto
 
-export const REC0000390: Rule = async (data) => {
+export const REC0000390 = async (data: any) => {
 
     let filterVariables: any = (await import("./libGibus/functionVariables")).niente;
 

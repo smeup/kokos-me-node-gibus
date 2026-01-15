@@ -1,12 +1,12 @@
 
-import { Rule } from "../types/general";
+
 import { functions } from "./libGibus/functions";
 
 
 import { altImpT01 } from "./libGibus/altImp";
 
 
-export const SETSL01: Rule = async (data) => {
+export const SETSL01 = async (data: any) => {
 
     let filterVariables = (await import("./libGibus/functionVariables")).SETSL;
 
